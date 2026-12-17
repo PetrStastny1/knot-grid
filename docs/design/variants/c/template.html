@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Knot Grid · Direction C · Neutral Modern</title>
+<style>
+:root {
+  --bg: #f5f5f7;
+  --line: rgba(0, 0, 0, 0.08);
+  --line-strong: rgba(0, 0, 0, 0.12);
+  --gold: #0a66d8;
+  --gold-hi: #0a66d8;
+  --gold-ink: #ffffff;
+  --text: #1d1d1f;
+  --text-2: #6e6e73;
+  --text-3: #8e8e93;
+  --font: -apple-system, system-ui, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --display: -apple-system, system-ui, 'Segoe UI', Inter, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--text); font-family: var(--font); -webkit-font-smoothing: antialiased; user-select: none; overflow: hidden;
+}
+
+.ic { width: 22px; height: 22px; stroke-width: 1.75; }
+button { font: inherit; color: inherit; }
+.screen { position: relative; height: 100dvh; display: none; }
+body.title .screen.title, body.play .screen.play { display: flex; }
+
+/* shared pieces */
+.round { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--line); background: #ffffff; display: grid; place-items: center; color: var(--text);  }
+.gold-count { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 14px 0 10px; border-radius: 18px; background: #ffffff; border: 1px solid var(--line); font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; }
+.gold-count .ic { color: var(--gold); width: 18px; height: 18px; }
+.btn-primary { height: 56px; border-radius: 28px; border: 0; padding: 0 28px; background: #0a66d8; color: #fff; font-weight: 650; font-size: 18px; letter-spacing: 0.01em; display: inline-flex; align-items: center; justify-content: center; gap: 10px;  }
+.btn-primary small { font-weight: 500; opacity: 0.75; font-size: 15px; }
+.btn-ghost { height: 52px; border-radius: 26px; border: 1px solid var(--line-strong); background: #ffffff; color: var(--text); font-weight: 600; font-size: 16px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 20px; }
+.btn-ghost .ic { color: var(--gold); }
+.eyebrow { font-size: 13px; letter-spacing: 0; color: var(--text-3); font-weight: 600; }
+.board-svg { display: block; width: 100%; height: auto; }
+
+/* ---------- title ---------- */
+.title { flex-direction: column; align-items: center; padding: max(14px, env(safe-area-inset-top)) 18px 22px; }
+.title .top { width: 100%; display: flex; justify-content: space-between; align-items: center; }
+.logo { text-align: center; margin-top: 26px; }
+.logo h1 { font-family: var(--display); font-size: 46px; line-height: 1; margin: 0; color: var(--text); letter-spacing: -0.03em; font-weight: 700; }
+.logo p { margin: 10px 0 0; font-size: 17px; color: var(--text-2); }
+.door { position: relative; width: 300px; height: 300px; margin: 18px auto 14px; }
+.door .halo { display: none; }
+.door .ring { position: absolute; inset: 0; border-radius: 28px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 12px 40px rgba(0,0,0,.06); }
+.door .mini { position: absolute; inset: 18px; }
+.title .actions { width: 100%; max-width: 380px; display: grid; gap: 12px; margin-top: auto; }
+.daily { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 18px; background: #ffffff; border: 1px solid var(--line); }
+.daily .medal { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: #fff4d6; color: #b7791f; }
+.daily .txt { flex: 1; }
+.daily strong { display: block; font-size: 16px; }
+.daily span { color: var(--text-2); font-size: 14px; font-variant-numeric: tabular-nums; }
+.daily .go { color: var(--gold); }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.relics { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 4px; padding: 4px 4px 0; }
+.relics .slots { display: flex; gap: 8px; }
+.slot { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; border: 1px solid var(--line); background: #f5f5f7; color: var(--gold); }
+.slot .ic { width: 18px; height: 18px; }
+.slot.empty { color: var(--text-3); opacity: 0.6; }
+.relics span { font-size: 13px; color: var(--text-2); }
+
+/* ---------- play ---------- */
+.play { flex-direction: column; padding: max(10px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom)); }
+.bar { display: flex; align-items: center; gap: 10px; }
+.bar .mid { flex: 1; text-align: center; }
+.bar .mid strong { display: block; font-size: 20px; font-weight: 600; }
+.bar .mid span { font-size: 13px; color: var(--text-2); }
+.status { display: flex; justify-content: center; gap: 10px; margin-top: 12px; }
+.chip { height: 32px; padding: 0 12px; border-radius: 16px; display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; background: #ffffff; border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.chip .ic { width: 16px; height: 16px; color: var(--gold); }
+.seal-pips { display: inline-flex; gap: 4px; margin-left: 2px; }
+.seal-pips i { width: 8px; height: 8px; border-radius: 50%; background: #e5e5ea; }
+.seal-pips i.on { background: var(--gold);  }
+.stage { flex: 1; display: grid; place-items: center; min-height: 0; }
+.board-holder { width: min(100%, 64vh); }
+.tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.tool { height: 64px; border-radius: 16px; border: 1px solid var(--line); background: #ffffff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--text-2); position: relative; }
+.tool .ic { color: var(--text); }
+.tool.on { background: rgba(10, 102, 216, 0.1); border-color: transparent; color: var(--gold); }
+.tool.on .ic { color: var(--gold-hi); }
+.badge { position: absolute; top: 6px; right: calc(50% - 24px); min-width: 18px; height: 18px; border-radius: 9px; background: var(--gold); color: var(--gold-ink); font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 5px; }
+.side { display: none; }
+.phone-rule { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; padding: 10px 12px; border-radius: 16px; background: #ffffff; border: 1px solid var(--line); }
+.phone-rule .rule-art { width: 150px; flex: none; }
+.phone-rule p { margin: 0; font-size: 14px; line-height: 1.35; color: var(--text-2); }
+.play .main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.title .right { display: none; }
+.stage .board-holder { width: min(100%, calc(100dvh - 300px)); }
+
+/* ---------- desktop ---------- */
+@media (min-width: 1000px) {
+  .title { flex-direction: row; align-items: stretch; padding: 36px 56px; gap: 56px; }
+  .title .top { position: absolute; top: 28px; right: 40px; width: auto; gap: 12px; }
+  .title .left { width: 460px; display: flex; flex-direction: column; justify-content: center; }
+  .logo { text-align: left; margin: 0 0 36px; }
+  .logo h1 { font-size: 84px; }
+  .logo p { font-size: 22px; }
+  .title .actions { margin: 0; max-width: none; gap: 14px; }
+  .title .right { flex: 1; display: grid; place-items: center; }
+  .title .right { display: grid; }
+  .door { width: 620px; height: 620px; margin: 0; }
+  .door .mini { inset: 36px; }
+  .title .phone-only { display: none; }
+
+  .play { flex-direction: row; padding: 28px 32px; gap: 28px; }
+  .play .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .side { display: flex; flex-direction: column; gap: 16px; width: 300px; }
+  .panel { border-radius: 20px; background: #ffffff; border: 1px solid var(--line); padding: 18px; }
+  .panel h3 { margin: 6px 0 10px; font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
+  .panel p { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
+  .rule-art { margin-top: 14px; border-radius: 12px; background: #f5f5f7; padding: 12px; }
+  .depth { display: grid; gap: 8px; margin-top: 8px; }
+  .depth div { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 12px; border-radius: 12px; font-size: 15px; color: var(--text-2); }
+  .depth div .ic { width: 18px; height: 18px; }
+  .depth .done { color: var(--text); }
+  .depth .done .ic { color: var(--gold); }
+  .depth .now { background: rgba(10, 102, 216, 0.1); color: var(--gold); }
+  .depth .lock { opacity: 0.55; }
+  .play .tools { grid-template-columns: 1fr 1fr; }
+  .play .main .tools, .phone-rule { display: none; }
+  .board-holder { width: min(100%, 74vh); }
+  .bar .round.phone-only { display: none; }
+  .relic-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 12px; }
+  .relic-grid .slot { width: auto; height: 46px; }
+  .kbd { margin-top: 12px; font-size: 13px; color: var(--text-3); }
+  .kbd b { color: var(--text-2); font-weight: 600; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; }
+}
+</style>
+</head>
+<body>
+<!-- TITLE -->
+<section class="screen title">
+  <div class="top">
+    <span class="gold-count">{{icon:flame}} 5</span>
+    <button class="round" aria-label="Settings">{{icon:settings}}</button>
+  </div>
+  <div class="left">
+    <div class="logo">
+      <h1>Knot Grid</h1>
+      <p>A new logic grid every day.</p>
+    </div>
+    <div class="door phone-only"><div class="halo"></div><div class="ring"></div><div class="mini" data-board="hero"></div></div>
+    <div class="actions">
+      <button class="btn-primary">{{icon:play}} Continue <small>· Level 12</small></button>
+      <div class="daily">
+        <div class="medal">{{icon:calendar}}</div>
+        <div class="txt"><strong>Daily puzzle</strong><span>New in 06:42:18  · 5-day streak</span></div>
+        <span class="go">{{icon:chevron-right}}</span>
+      </div>
+      <div class="row2">
+        <button class="btn-ghost">{{icon:grid-3x3}} Levels</button>
+        <button class="btn-ghost">{{icon:trophy}} Stats</button>
+      </div>
+      <div class="relics">
+        <div class="slots">
+          <span class="slot">{{icon:check}}</span><span class="slot">{{icon:check}}</span><span class="slot">{{icon:check}}</span><span class="slot">{{icon:check}}</span><span class="slot empty">{{icon:calendar}}</span>
+        </div>
+        <span>34 levels solved</span>
+      </div>
+    </div>
+  </div>
+  <div class="right">
+    <div class="door"><div class="halo"></div><div class="ring"></div><div class="mini" data-board="hero-lg"></div></div>
+  </div>
+</section>
+
+<!-- PLAY -->
+<section class="screen play">
+  <aside class="side">
+    <div class="panel">
+      <span class="eyebrow">Medium · 7×7</span>
+      <h3>Level 12</h3>
+      <p>One block in every zone. Blocks stop the light. No tile may stay dark.</p>
+      <div class="rule-art"><svg viewBox="0 0 252 64" width="100%" aria-hidden="true">
+        <defs><filter id="rg" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+        <circle cx="22" cy="32" r="22" fill="#ffb04a" opacity=".25" filter="url(#rg)"/>
+        <circle cx="22" cy="32" r="13" fill="#ffcc00" stroke="#f5a400" stroke-width="1.5"/>
+        <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" transform="translate(12.6 21.5) scale(.8)" fill="#f0a83a" stroke="#ffd58a"/>
+        <g><rect x="44" y="10" width="44" height="44" rx="5" fill="#ffe7b3"/><rect x="92" y="10" width="44" height="44" rx="5" fill="#ffe7b3"/><rect x="140" y="10" width="44" height="44" rx="5" fill="#d6ecdb"/><rect x="188" y="10" width="44" height="44" rx="5" fill="#d6ecdb"/><rect x="188" y="10" width="44" height="44" rx="5" fill="#1d1d1f" fill-opacity=".72"/></g>
+        <line x1="40" y1="32" x2="146" y2="32" stroke="#ffb84a" stroke-opacity=".55" stroke-width="20" stroke-linecap="round" filter="url(#rg)"/>
+        <line x1="40" y1="32" x2="146" y2="32" stroke="#ffe2a3" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="162" cy="32" r="14" fill="#d4a457"/><path d="M162 26 l4.5 6 -4.5 6 -4.5 -6z" fill="#7a5223"/>
+        <text x="210" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#e0715c">!</text>
+      </svg></div>
+    </div>
+    <div class="panel">
+      <span class="eyebrow">Pack · Medium</span>
+      <div class="depth">
+        <div class="done">{{icon:check}} Level 10</div>
+        <div class="done">{{icon:check}} Level 11</div>
+        <div class="now">{{icon:flame}} Level 12</div>
+        <div class="lock">{{icon:lock}} Level 13</div>
+        <div class="lock">{{icon:lock}} Level 14</div>
+      </div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="bar">
+      <button class="round" aria-label="Back">{{icon:chevron-left}}</button>
+      <div class="mid"><strong>Level 12</strong><span>Medium · 7×7</span></div>
+      <button class="round" aria-label="Settings">{{icon:settings}}</button>
+    </div>
+    <div class="status">
+      <span class="chip">Blocks 4/7 <span class="seal-pips"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span></span>
+      <span class="chip">{{icon:timer}} 02:41</span>
+    </div>
+    <div class="stage"><div class="board-holder" data-board="play"></div></div>
+    <div class="phone-rule"><div class="rule-art"><svg viewBox="0 0 252 64" width="100%" aria-hidden="true">
+        <defs><filter id="rg2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter></defs>
+        <circle cx="22" cy="32" r="22" fill="#ffb04a" opacity=".25" filter="url(#rg2)"/>
+        <circle cx="22" cy="32" r="13" fill="#ffcc00" stroke="#f5a400" stroke-width="1.5"/>
+        <path d="M12 3q1 4 4 6.5t3 5.5a1 1 0 0 1-14 0 5 5 0 0 1 1-3 1 1 0 0 0 5 0c0-2-1.5-3-1.5-5q0-2 2.5-4" transform="translate(12.6 21.5) scale(.8)" fill="#f0a83a" stroke="#ffd58a"/>
+        <g><rect x="44" y="10" width="44" height="44" rx="5" fill="#ffe7b3"/><rect x="92" y="10" width="44" height="44" rx="5" fill="#ffe7b3"/><rect x="140" y="10" width="44" height="44" rx="5" fill="#d6ecdb"/><rect x="188" y="10" width="44" height="44" rx="5" fill="#d6ecdb"/><rect x="188" y="10" width="44" height="44" rx="5" fill="#1d1d1f" fill-opacity=".72"/></g>
+        <line x1="40" y1="32" x2="146" y2="32" stroke="#ffb84a" stroke-opacity=".55" stroke-width="20" stroke-linecap="round" filter="url(#rg2)"/>
+        <line x1="40" y1="32" x2="146" y2="32" stroke="#ffe2a3" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="162" cy="32" r="14" fill="#d4a457"/><path d="M162 26 l4.5 6 -4.5 6 -4.5 -6z" fill="#7a5223"/>
+        <text x="210" y="37" text-anchor="middle" font-size="13" font-weight="700" fill="#e0715c">!</text>
+      </svg></div><p>One block per zone. Blocks stop light. No tile stays dark.</p></div>
+    <div class="tools">
+      <button class="tool">{{icon:undo-2}}Undo</button>
+      <button class="tool on">{{icon:square}}Block</button>
+      <button class="tool">{{icon:x}}Mark</button>
+      <button class="tool">{{icon:lightbulb}}Hint<span class="badge">3</span></button>
+    </div>
+  </div>
+  <aside class="side">
+    <div class="panel">
+      <span class="eyebrow">Tools</span>
+      <div class="tools" style="margin-top:10px">
+        <button class="tool on">{{icon:square}}Block</button>
+        <button class="tool">{{icon:x}}Mark</button>
+        <button class="tool">{{icon:undo-2}}Undo</button>
+        <button class="tool">{{icon:lightbulb}}Hint<span class="badge">3</span></button>
+      </div>
+      <p class="kbd"><b>B</b> block · <b>X</b> mark · <b>Z</b> undo · arrows move</p>
+    </div>
+    <div class="panel">
+      <span class="eyebrow">This week</span>
+      <h3>4 of 7 days</h3>
+      <p>Solve the daily puzzle to keep your streak. Best time today: 2:05.</p>
+      <div class="relic-grid">
+        <span class="slot">{{icon:check}}</span><span class="slot">{{icon:check}}</span><span class="slot">{{icon:check}}</span><span class="slot">{{icon:check}}</span><span class="slot empty">{{icon:calendar}}</span>
+      </div>
+    </div>
+    <div class="panel daily">
+      <div class="medal">{{icon:calendar}}</div>
+      <div class="txt"><strong>Daily puzzle</strong><span>06:42:18 left</span></div>
+    </div>
+  </aside>
+</section>
+
+<script type="module">
+import { boardSVG } from '../shared/board.js';
+const params = new URLSearchParams(location.search);
+document.body.className = params.get('screen') ?? 'play';
+const ZONES = ['#e4defa', '#d3f0da', '#ffe3c7', '#d6e8fc', '#ffd9e1', '#eef2c9', '#d2f1ef', '#ebebef'];
+const theme = {
+  gap: 3,
+  radius: 7,
+  defs: `<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3"/></filter>`,
+  frame: (w, h, ox, oy, size) => `<rect x="${ox - 4}" y="${oy - 4}" width="${size + 8}" height="${size + 8}" rx="12" fill="#fff" stroke="rgba(0,0,0,.08)"/>`,
+  zone: (i) => ZONES[i % ZONES.length],
+  zoneBorder: 'stroke="#1d1d1f" stroke-width="2" stroke-linecap="round" stroke-opacity=".55"',
+  beam: (x1, y1, x2, y2, cell) =>
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#ffcc00" stroke-opacity=".28" stroke-width="${cell * 0.3}" stroke-linecap="round"/>` +
+    `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#f5a400" stroke-width="${cell * 0.05}" stroke-linecap="round"/>`,
+  dark: 'fill="#1d1d1f" fill-opacity=".72"',
+  seal: (x, y, cell, last) => {
+    const cx = x + cell / 2, cy = y + cell / 2, r = cell * 0.3;
+    return `${last ? `<rect x="${cx - r - 5}" y="${cy - r - 5}" width="${2 * r + 10}" height="${2 * r + 10}" rx="${r * 0.55}" fill="none" stroke="#0a66d8" stroke-width="2.5"/>` : ''}
+      <rect x="${cx - r}" y="${cy - r}" width="${2 * r}" height="${2 * r}" rx="${r * 0.4}" fill="#1d1d1f"/>
+      <rect x="${cx - r * 0.38}" y="${cy - r * 0.38}" width="${r * 0.76}" height="${r * 0.76}" rx="${r * 0.18}" fill="#ffcc00"/>`;
+  },
+  dot: (x, y, cell) => `<circle cx="${x + cell / 2}" cy="${y + cell / 2}" r="${cell * 0.055}" fill="#8e8e93"/>`,
+  torch: (x, y, cell, value) => {
+    const r = cell * 0.24;
+    return `<circle cx="${x}" cy="${y}" r="${r}" fill="${value === undefined ? '#ffcc00' : '#fff'}" stroke="#f5a400" stroke-width="2"/>
+      ${value === undefined ? '' : `<text x="${x}" y="${y}" dy=".36em" text-anchor="middle" font-weight="700" font-size="${r * 1.2}" fill="#1d1d1f">${value}</text>`}`;
+  },
+};
+for (const el of document.querySelectorAll('[data-board]')) {
+  const kind = el.dataset.board;
+  el.innerHTML = boardSVG(theme, 60, {
+    gutter: kind === 'play' ? 0.62 : 0.66,
+    placed: kind.startsWith('hero') ? [7, 16, 29, 38, 48] : kind === 'rule' ? [7, 16, 38, 48] : undefined,
+    dots: kind.startsWith('hero') || kind === 'rule' ? [] : undefined,
+  });
+}
+</script>
+</body>
+</html>
