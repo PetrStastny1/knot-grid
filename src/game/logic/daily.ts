@@ -1,0 +1,38 @@
+// "Treasure of the day": one puzzle per UTC date, the same for every player.
+import { createRng } from './engine.ts';
+import { type Puzzle, generatePuzzle } from './torchlight.ts';
+
+const DAY_MS = 86_400_000;
+
+/** YYYY-MM-DD of the UTC day that contains `ms`. */
+export function utcDateOf(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+export function msUntilNextUtcDay(ms: number): number {
+  return DAY_MS - (ms % DAY_MS);
+}
+
+/** Whole days from `from` to `to` (YYYY-MM-DD, UTC). */
+export function daysBetween(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+}
+
+function seedOf(utcDate: string): number {
+  let h = 2166136261;
+  for (const ch of `torch:${utcDate}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return h >>> 0;
+}
+
+export function dailyPuzzle(utcDate: string): Puzzle {
+  const seed = seedOf(utcDate);
+  const mirrors = seed % 3 === 0 ? 0 : 1;
+  let fallback: Puzzle | null = null;
+  for (let s = 0; ; s++) {
+    const p = generatePuzzle({ n: 7, target: 'hard', mirrors }, createRng(seed + s * 7919));
+    if (!p) continue;
+    if (p.tier2 >= 1 && p.tier2 <= 4) return p;
+    fallback ??= p;
+    if (s >= 300) return fallback;
+  }
+}
