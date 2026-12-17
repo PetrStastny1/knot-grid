@@ -1,0 +1,21 @@
+{
+  "name": "knot-grid",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "gen": "tsx tools/gen-stats.ts",
+    "typecheck": "tsc -p .",
+    "build:proto": "vite build",
+    "preview:proto": "vite preview --port 4317",
+    "check:proto": "node tools/proto-check.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "*",
+    "lucide-static": "*",
+    "playwright-core": "*",
+    "tsx": "*",
+    "typescript": "*",
+    "vite": "*"
+  }
+}
