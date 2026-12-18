@@ -635,6 +635,10 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   function showHintSheet() {
     const canBuy = progress().coins >= HINT_PRICE;
     const ads = platform.rewardedAdsOffered();
+    platform.gameplayStop();
+    const resume = () => {
+      if (play?.started && !play.done) platform.gameplayStart();
+    };
     layer.className = 'layer open';
     layer.innerHTML = `<div class="sheet small center" role="dialog" aria-modal="true" aria-label="${t('noHintsTitle')}">
       <span class="sheet-ico">${icon('lightbulb')}</span>
@@ -642,13 +646,17 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       <button class="btn-primary" data-act="buy" ${canBuy ? '' : 'disabled'}>${icon('coins')}${t('buyHint', { price: HINT_PRICE })}</button>
       ${ads ? `<button class="btn-ghost" data-act="ad">${icon('film')}${t('watchAd')}</button>` : ''}
       <button class="btn-ghost" data-act="close">${t('notNow')}</button></div>`;
-    layer.querySelector('[data-act=close]')!.addEventListener('click', closeLayer);
+    layer.querySelector('[data-act=close]')!.addEventListener('click', () => {
+      closeLayer();
+      resume();
+    });
     layer.querySelector('[data-act=buy]')!.addEventListener('click', () => {
       const bought = buyHint(progress());
       if (!bought) return;
       setProgress(bought);
       audio.play('coin');
       closeLayer();
+      resume();
       hint();
     });
     layer.querySelector('[data-act=ad]')?.addEventListener('click', async () => {
@@ -659,12 +667,12 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       });
       adPlaying = false;
       applySettings();
+      resume();
       if (completed) {
         setProgress(grantHint(progress()));
         refreshPlay();
         hint();
       }
-      if (play?.started && !play.done) platform.gameplayStart();
     });
   }
 
@@ -686,7 +694,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       const flames = flamesFor(current.shadows, current.hinted);
       const { progress: p, reward } = completeDaily(progress(), current.mode.date, flames);
       setProgress(p);
-      if (flames === 3) platform.happytime();
+      if (flames === 3 && reward.counted) platform.happytime();
       const seconds = Math.round((now() - (current.startedAt || now())) / 1000);
       window.setTimeout(() => showSolved({ coins: reward.coins, flames, relic: reward.relic, hints: 0, daily: reward.streak, seconds }), delay);
       return;
@@ -888,6 +896,11 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     if (document.hidden) platform.gameplayStop();
     else if (!layer.classList.contains('open')) platform.gameplayStart();
   });
+
+  // Unfinished boards of past daily treasures can never be finished; drop them.
+  const today = `daily/${utcDateOf(now())}`;
+  const boards = Object.fromEntries(Object.entries(data().boards).filter(([key]) => !key.startsWith('daily/') || key === today));
+  if (Object.keys(boards).length !== Object.keys(data().boards).length) update({ boards });
 
   applySettings();
   // A new player lands straight in the first level; everyone else on the home screen.
