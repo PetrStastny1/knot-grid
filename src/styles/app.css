@@ -640,3 +640,26 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .sheet.solved h2 { font-size: 30px; text-shadow: 0 0 24px rgba(255, 190, 90, 0.45); }
 .flames-big .fl .ic { width: 46px; height: 46px; }
 .solved-actions .btn-primary { min-height: 62px; font-size: 20px; }
+@media (min-width: 1000px) and (min-height: 560px) {
+  .play-medal { margin: 0 0 6px; justify-self: start; }
+}
+/* Short landscape (portal iframe 800x450): door and logo left, actions right. */
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 999px), (orientation: landscape) and (max-height: 559px) {
+  .home { display: grid; grid-template-columns: 1fr minmax(260px, 340px); grid-template-rows: auto 1fr; grid-template-areas: 'top top' 'hero actions'; column-gap: 24px; align-items: center; }
+  .home-top { grid-area: top; }
+  .home-hero { grid-area: hero; }
+  .home-hero .logo h1 { font-size: 34px; }
+  .home-hero .logo p { font-size: 14px; margin-top: 4px; }
+  .home .door-art { width: min(40vw, 52vh); margin-top: 8px; }
+  .home-actions { grid-area: actions; padding: 0; gap: 10px; }
+  .play-medal { width: 118px; height: 118px; margin: 0 0 4px; }
+  .play-medal .pm-ico { width: 36px; height: 36px; }
+  .play-medal strong { font-size: 13px; }
+  .play-medal small { font-size: 11px; }
+  .tile-btn { min-height: 60px; }
+}
+/* Short phones: the PLAY medallion is the hero; the door would crowd it. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .home .door-art { display: none; }
+  .play-medal { margin-top: 18px; }
+}
