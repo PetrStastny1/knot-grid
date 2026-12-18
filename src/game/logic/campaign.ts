@@ -1,13 +1,16 @@
 // The campaign: temple chambers of ten levels each, plus the desktop-only Grand
 // Vault of 8x8 levels. The recipe drives tools/levels/generate.ts.
-// Curve: three 4x4 lessons, reach numbers at level 6, the first real deduction
+// Curve: three lessons that add one rule each (zones on 3x3, no touching on 4x4, light
+// on 4x4, the way Queens players already think), reach numbers at level 6, the first real deduction
 // by level 8, then a new element about every 20 levels (mirror 12, pillar 31,
 // prism 51, altar 71), each first alone on a small board.
-import type { GenerateOptions } from './torchlight.ts';
+import type { GenerateOptions, LessonRules } from './torchlight.ts';
 
 export interface Slot extends GenerateOptions {
   /** Accepted range of one-step trial deductions. */
   tier2: [number, number];
+  /** A lesson board without torches that teaches only part of the rule. */
+  lesson?: LessonRules;
 }
 
 export type Element = 'reach' | 'mirror' | 'pillar' | 'prism' | 'altar';
@@ -28,13 +31,14 @@ const easy = (n: number, extra: Extra = {}): Slot => ({ n, target: 'easy', tier2
 const hard = (n: number, lo: number, hi: number, extra: Extra = {}): Slot => ({ n, target: 'hard', tier2: [lo, hi], ...extra });
 const times = (k: number, slot: Slot): Slot[] => Array.from({ length: k }, () => slot);
 const plain = { reach: false };
+const lesson = (n: number, rules: LessonRules): Slot => ({ n, target: 'easy', tier2: [0, 0], reach: false, lesson: rules });
 
 export const CHAMBERS: Chamber[] = [
   {
     id: 'antechamber',
     relic: 'amphora',
     introduces: 'reach',
-    slots: [...times(3, easy(4, plain)), ...times(2, easy(5, plain)), ...times(2, easy(5)), ...times(3, hard(5, 1, 2))],
+    slots: [lesson(3, 'zones'), lesson(4, 'touch'), easy(4, plain), ...times(2, easy(5, plain)), ...times(2, easy(5)), ...times(3, hard(5, 1, 2))],
   },
   {
     id: 'echoes',

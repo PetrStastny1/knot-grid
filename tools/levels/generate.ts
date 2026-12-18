@@ -6,7 +6,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { CHAMBERS, type Slot } from '../../src/game/logic/campaign.ts';
 import { createRng } from '../../src/game/logic/engine.ts';
-import { type Puzzle, generatePuzzle, givenSeals, lightTree } from '../../src/game/logic/torchlight.ts';
+import { type Puzzle, generateLesson, generatePuzzle, givenSeals, lightTree } from '../../src/game/logic/torchlight.ts';
 import { givenBudget } from '../../src/game/logic/campaign.ts';
 import { DAILY_POOLS, DAILY_POOL_SIZE, type DailyPool } from '../../src/game/logic/daily.ts';
 
@@ -21,7 +21,8 @@ const key = (p: Puzzle) => JSON.stringify([p.zones, p.torches, p.fixtures]);
 
 function find(slot: Slot, seedBase: number, used: Set<string>, maxGiven: number, extra: (p: Puzzle) => boolean): Puzzle {
   for (let s = 0; s < 40000; s++) {
-    const p = generatePuzzle({ ...slot, maxGiven }, createRng(seedBase + s));
+    const rng = createRng(seedBase + s);
+    const p = slot.lesson ? generateLesson(slot.n, slot.lesson, rng) : generatePuzzle({ ...slot, maxGiven }, rng);
     if (!p || used.has(key(p))) continue;
     if (p.tier2 < slot.tier2[0] || p.tier2 > slot.tier2[1] || !extra(p)) continue;
     // Easy reach levels exist to teach the number, so they must show one.
@@ -51,9 +52,12 @@ function buildChamber(ci: number): { id: string; levels: Puzzle[] } {
   }
   process.stderr.write(`${chamber.id}\n`);
   const levels = chamber.slots.map((slot, si) => {
-    // The first three levels teach without words: darkness shows where seals go.
+    // The three lessons: zones, then no touching (both without torches), then the light.
+    // The light lesson shows one or two dark tiles (a dark tile must take the seal), not
+    // all of them, so the player still has to read the beams.
     const tutorial = ci === 0 && si < 3;
-    return find(slot, (ci + 1) * 1_000_000 + si * 20_000, used, tutorial ? Infinity : givenBudget(slot.n), (p) => (tutorial ? initialDark(p) >= 4 - si && p.torches.length <= 4 + si : true));
+    const lightLesson = (p: Puzzle) => !slot.lesson && initialDark(p) >= 1 && initialDark(p) <= 2 && p.torches.length <= 5;
+    return find(slot, (ci + 1) * 1_000_000 + si * 20_000, used, tutorial ? Infinity : givenBudget(slot.n), (p) => (tutorial && !slot.lesson ? lightLesson(p) : true));
   });
   // Within a run of identical recipe slots, easier levels come first.
   const order = (p: Puzzle) => [p.tier2, clues(p), -initialDark(p)];

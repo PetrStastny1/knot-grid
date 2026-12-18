@@ -35,7 +35,19 @@ export interface Puzzle {
   seals: number[];
   /** One-step trial deductions the logic solver needed (0 = direct deductions only). */
   tier2: number;
+  /**
+   * The first lessons teach the rule in layers: 'zones' = only one seal per zone,
+   * 'touch' = that plus seals never touch. Absent = the full rule with light.
+   */
+  rules?: LessonRules;
 }
+
+export type LessonRules = 'zones' | 'touch';
+
+/** Whether seals may not touch on this board (every board but the first lesson). */
+export const usesTouch = (p: Pick<Puzzle, 'rules'>) => p.rules !== 'zones';
+/** Whether the light rule applies (every board after the first two lessons). */
+export const usesLight = (p: Pick<Puzzle, 'rules'>) => p.rules === undefined;
 
 const STEP: Record<Side, [number, number]> = { L: [1, 0], R: [-1, 0], T: [0, 1], B: [0, -1] };
 
@@ -140,16 +152,18 @@ export function reachOf(tiles: number[], sealed: (cell: number) => boolean): num
   return stop < 0 ? tiles.length : stop;
 }
 
-export function constraintsFor(p: Pick<Puzzle, 'n' | 'zones' | 'torches' | 'fixtures' | 'altars'>): Constraint[] {
+export function constraintsFor(p: Pick<Puzzle, 'n' | 'zones' | 'torches' | 'fixtures' | 'altars' | 'rules'>): Constraint[] {
   const { n, zones, torches, fixtures, altars } = p;
   const cons: Constraint[] = [];
   const zoneCount = Math.max(...zones) + 1;
   const fixed = new Set(fixtures.map((f) => f.cell));
   const isFixture = (c: number) => fixed.has(c);
   for (let z = 0; z < zoneCount; z++) cons.push(exactCount(zones.flatMap((id, c) => (id === z && !altars.includes(c) ? [c] : [])), 1));
-  for (let y = 0; y < n - 1; y++)
-    for (let x = 0; x < n - 1; x++) cons.push(atMostOne([y * n + x, y * n + x + 1, (y + 1) * n + x, (y + 1) * n + x + 1]));
+  if (usesTouch(p))
+    for (let y = 0; y < n - 1; y++)
+      for (let x = 0; x < n - 1; x++) cons.push(atMostOne([y * n + x, y * n + x + 1, (y + 1) * n + x, (y + 1) * n + x + 1]));
   for (const c of [...fixed, ...altars]) cons.push({ cells: [c], patterns: [Uint8Array.of(0)] });
+  if (!usesLight(p)) return cons;
   const paths: number[][][] = Array.from({ length: n * n }, () => []);
   for (const t of torches) {
     const nodes = lightTree(n, t, fixtures);
@@ -245,6 +259,10 @@ export interface Evaluation {
   clashing: Set<number>;
   /** Per torch: undefined without a reach number, else how the lit count compares. */
   torchState: ('under' | 'exact' | 'over' | undefined)[];
+  /** Seals that touch another seal (part of `clashing`). */
+  touching: Set<number>;
+  /** Zones that hold two or more seals. */
+  crowdedZones: Set<number>;
   /** Zones that hold exactly one seal. */
   sealedZones: Set<number>;
   /** Dark tiles that can no longer take a seal: a sure sign of a wrong seal. */
@@ -267,12 +285,14 @@ export function evaluate(p: Puzzle, sealCells: ReadonlySet<number>): Evaluation 
   const perZone = new Map<number, number[]>();
   for (const c of sealCells) perZone.set(zones[c], [...(perZone.get(zones[c]) ?? []), c]);
   for (const cells of perZone.values()) if (cells.length > 1) cells.forEach((c) => clashing.add(c));
+  const touching = new Set<number>();
   for (const c of sealCells) {
     if (altars.includes(c)) clashing.add(c);
-    for (const o of sealCells) if (o !== c && near(o, c)) clashing.add(c);
+    if (usesTouch(p)) for (const o of sealCells) if (o !== c && near(o, c)) touching.add(c);
   }
+  touching.forEach((c) => clashing.add(c));
   const need = (c: number) => (altars.includes(c) ? 2 : 1);
-  const dark = light.map((l, c) => zones[c] >= 0 && !sealCells.has(c) && l < need(c));
+  const dark = light.map((l, c) => usesLight(p) && zones[c] >= 0 && !sealCells.has(c) && l < need(c));
   const doomed = new Set<number>();
   dark.forEach((d, c) => {
     if (!d) return;
@@ -282,7 +302,8 @@ export function evaluate(p: Puzzle, sealCells: ReadonlySet<number>): Evaluation 
   const zoneCount = Math.max(...zones) + 1;
   const solved =
     clashing.size === 0 && sealedZones.size === zoneCount && !dark.includes(true) && torchState.every((s) => s === undefined || s === 'exact');
-  return { light, dark, clashing, torchState, sealedZones, doomed, solved };
+  const crowdedZones = new Set([...perZone].filter(([, cells]) => cells.length > 1).map(([z]) => z));
+  return { light, dark, clashing, touching, crowdedZones, torchState, sealedZones, doomed, solved };
 }
 
 // ---------------------------------------------------------------------------
@@ -462,4 +483,26 @@ export function generatePuzzle(o: GenerateOptions, rng: Rng): Puzzle | null {
   const order: Side[] = ['T', 'R', 'B', 'L'];
   torches.sort((a, b) => order.indexOf(a.side) - order.indexOf(b.side) || a.index - b.index);
   return { ...base, torches, seals, tier2: solve(torches).tier2Steps };
+}
+
+/**
+ * A lesson board without torches. 'zones' teaches only "one seal per zone", so any
+ * layout with one seal in every zone wins and the stored seals are just one example.
+ * 'touch' adds "never touching" and must have exactly one solution, found without guessing.
+ */
+export function generateLesson(n: number, rules: LessonRules, rng: Rng): Puzzle | null {
+  const seals = placeSeals(n, new Set(), rng);
+  if (!seals) return null;
+  const zones = growZones(n, seals, new Set(), rng);
+  if (!zones) return null;
+  const p: Puzzle = { n, zones, torches: [], fixtures: [], altars: [], seals, tier2: 0, rules };
+  if (rules === 'zones') return p;
+  if (countPuzzleSolutions(p) !== 1) return null;
+  const r = solveLogically(p);
+  return r.solved ? { ...p, tier2: r.tier2Steps } : null;
+}
+
+/** Floor cells where a seal is never a mistake on its own: every tile in the zones lesson, else the solution. */
+export function rightCells(p: Puzzle): number[] {
+  return p.rules === 'zones' ? p.zones.flatMap((z, c) => (z >= 0 ? [c] : [])) : p.seals;
 }
