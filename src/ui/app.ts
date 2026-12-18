@@ -688,10 +688,12 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   function settleSlips(before: ReadonlySet<number>, faultsRose: boolean) {
     if (!play) return;
     const was = play.slips;
-    play.slips = chargeSlips(rightCells(play.puzzle), before, play.seals, faultsRose, was);
+    // The three lessons are for learning the rule: trying costs nothing there (flames are hidden too).
+    const rightList = lessonOf(play.mode) ? play.puzzle.zones.flatMap((z, c) => (z >= 0 ? [c] : [])) : rightCells(play.puzzle);
+    play.slips = chargeSlips(rightList, before, play.seals, faultsRose, was);
     if (play.slips.count === was.count) return;
     refreshPlay();
-    const right = new Set(rightCells(play.puzzle));
+    const right = new Set(rightList);
     const takenBack = [...before].filter((c) => !play!.seals.has(c) && !right.has(c) && !was.charged.includes(c));
     const exposed = play.slips.charged.filter((c) => !was.charged.includes(c));
     for (const c of [...takenBack, ...exposed]) play.board.flash(c, 'slip');

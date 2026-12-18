@@ -47,6 +47,10 @@ test('the zones lesson takes any seal per zone; lesson 2 flags touching seals', 
   await page.locator(`.tile[data-cell="${a}"]`).click();
   await page.locator(`.tile[data-cell="${touching}"]`).click();
   await expect(page.locator('[data-check=touch]')).toHaveClass(/bad/);
+  await page.locator(`.tile[data-cell="${touching}"]`).click();
+  for (const c of l2.seals.slice(1)) await page.locator(`.tile[data-cell="${c}"]`).click();
+  // Trying in a lesson is free.
+  await expect(page.locator('.flames-big .fl.on')).toHaveCount(3);
 });
 
 for (const width of [390, 360])
@@ -69,7 +73,8 @@ test('a wrong seal the board does not reveal still costs a flame when it is take
       return ev.clashing.size === 0 && ev.doomed.size === 0 && ev.torchState.every((s) => s !== 'under');
     });
   // The zones lesson has no wrong seal at all, so it is skipped.
-  const level = levels[0].levels.findIndex((p) => (p as Puzzle).rules !== 'zones' && quietTile(p as Puzzle) >= 0);
+  // The three lessons cost nothing for trying, so the search starts after them.
+  const level = levels[0].levels.findIndex((p, i) => i >= 3 && quietTile(p as Puzzle) >= 0);
   expect(level).toBeGreaterThanOrEqual(0);
   const quiet = quietTile(levels[0].levels[level] as Puzzle);
   const seeded = saveWith([]);
@@ -98,11 +103,15 @@ test('a wrong seal the board does not reveal still costs a flame when it is take
 });
 
 test('a wrong seal costs a flame and undo restores the board but not the flame', async ({ page }) => {
+  // After the three lessons (where trying is free) the first full level.
+  const seeded = saveWith([]);
+  for (let l = 0; l < 3; l++) (seeded.progress.solved as Record<string, number>)[`antechamber/${l}`] = 3;
+  await seedSave(page, seeded);
   await page.goto('./');
-  await solve(page, 0, 0);
-  await page.locator('[data-act=next]').click();
-  const first = levels[0].levels[1];
-  const wrong = first.zones.findIndex((z, c) => z >= 0 && !first.seals.includes(c) && Math.abs((c % 4) - (first.seals[0] % 4)) <= 1 && Math.abs(Math.floor(c / 4) - Math.floor(first.seals[0] / 4)) <= 1);
+  await page.locator('[data-act=continue]').click();
+  const first = levels[0].levels[3];
+  const n = first.n;
+  const wrong = first.zones.findIndex((z, c) => z >= 0 && !first.seals.includes(c) && Math.abs((c % n) - (first.seals[0] % n)) <= 1 && Math.abs(Math.floor(c / n) - Math.floor(first.seals[0] / n)) <= 1);
   await page.locator(`.tile[data-cell="${first.seals[0]}"]`).click();
   await page.locator(`.tile[data-cell="${wrong}"]`).click();
   await expect(page.locator('.flames-chip .fl.on')).toHaveCount(2);
