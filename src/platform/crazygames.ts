@@ -4,6 +4,13 @@ import type { DeviceType, PlatformAdapter } from './types.ts';
 
 export const CRAZYGAMES_SDK_URL = 'https://sdk.crazygames.com/crazygames-sdk-v3.js';
 const SDK_TIME_LIMIT_MS = 5000;
+/**
+ * An ad that never reports adFinished/adError must not keep the game muted and locked. Without
+ * adStarted the request is given up after AD_START_LIMIT_MS; a started ad after AD_PLAY_LIMIT_MS.
+ * Either way the result is "not finished", so no reward is granted.
+ */
+export const AD_START_LIMIT_MS = 15_000;
+export const AD_PLAY_LIMIT_MS = 120_000;
 
 interface AdCallbacks {
   adStarted(): void;
@@ -77,15 +84,23 @@ export function createCrazyGamesAdapter({ launch, openStorage, loadSdk }: CrazyG
     adRunning = true;
     return new Promise((resolve) => {
       let settled = false;
+      let limit = setTimeout(() => finish(false), AD_START_LIMIT_MS);
       const finish = (completed: boolean) => {
         if (settled) return;
         settled = true;
+        clearTimeout(limit);
         adRunning = false;
         resolve(completed);
       };
       try {
         connected.ad.requestAd(type, {
-          adStarted: onStart,
+          adStarted: () => {
+            // Too late: the game already took its sound and controls back.
+            if (settled) return;
+            clearTimeout(limit);
+            limit = setTimeout(() => finish(false), AD_PLAY_LIMIT_MS);
+            onStart();
+          },
           adFinished: () => finish(true),
           adError: () => finish(false),
         });

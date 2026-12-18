@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { type CrazyGamesSdk, createCrazyGamesAdapter } from './crazygames.ts';
+import { AD_PLAY_LIMIT_MS, AD_START_LIMIT_MS, type CrazyGamesSdk, createCrazyGamesAdapter } from './crazygames.ts';
 
-function fakeSdk(adOutcome: 'finish' | 'error' | 'throw' = 'finish') {
+function fakeSdk(adOutcome: 'finish' | 'error' | 'throw' | 'silent' | 'startOnly' = 'finish') {
   const calls: string[] = [];
+  let pending: Parameters<CrazyGamesSdk['ad']['requestAd']>[1] | null = null;
   let listener: ((s: { muteAudio: boolean }) => void) | null = null;
   const sdk: CrazyGamesSdk = {
     init: async () => undefined,
@@ -21,14 +22,17 @@ function fakeSdk(adOutcome: 'finish' | 'error' | 'throw' = 'finish') {
       requestAd(type, cb) {
         calls.push(`ad:${type}`);
         if (adOutcome === 'throw') throw new Error('sdk');
+        pending = cb;
+        if (adOutcome === 'silent') return;
         cb.adStarted();
+        if (adOutcome === 'startOnly') return;
         if (adOutcome === 'finish') cb.adFinished();
         else cb.adError({ code: 'other' });
       },
     },
     user: { systemInfo: { locale: 'cs-CZ', device: { type: 'mobile' } } },
   };
-  return { sdk, calls, mute: (m: boolean) => listener?.({ muteAudio: m }) };
+  return { sdk, calls, mute: (m: boolean) => listener?.({ muteAudio: m }), late: () => pending };
 }
 
 const noStorage = () => {
@@ -97,4 +101,44 @@ test('portal mute is reported and changes are forwarded once', async () => {
   mute(false);
   assert.deepEqual(seen, [true, false]);
   assert.equal(cg.portalMuted(), false);
+});
+
+test('an ad without a terminal callback gives control back after a bounded wait, without a reward', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const outcome of ['silent', 'startOnly'] as const) {
+    const { sdk, calls, late } = fakeSdk(outcome);
+    const cg = createCrazyGamesAdapter({ launch: 'full', openStorage: noStorage, loadSdk: async () => sdk });
+    const ready = cg.init();
+    t.mock.timers.tick(0);
+    await ready;
+    let started = 0;
+    let result: boolean | null = null;
+    void cg.rewardedAd(() => started++).then((r) => (result = r));
+    t.mock.timers.tick(AD_START_LIMIT_MS - 1);
+    await Promise.resolve();
+    assert.equal(result, null, `${outcome}: still waiting inside the limit`);
+    t.mock.timers.tick(outcome === 'silent' ? 1 : AD_PLAY_LIMIT_MS - AD_START_LIMIT_MS + 1);
+    await Promise.resolve();
+    assert.equal(result, false, `${outcome}: gives up without a reward`);
+    // A late SDK callback neither rewards nor mutes the game again.
+    late()?.adStarted();
+    late()?.adFinished();
+    assert.equal(started, outcome === 'startOnly' ? 1 : 0);
+    cg.gameplayStart();
+    assert.equal(calls.at(-1), 'gameplayStart', `${outcome}: gameplay can start again`);
+    assert.equal(cg.rewardedAdsOffered(), true);
+  }
+});
+
+test('a started ad that finishes inside the limit still rewards', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const { sdk, late } = fakeSdk('startOnly');
+  const cg = createCrazyGamesAdapter({ launch: 'full', openStorage: noStorage, loadSdk: async () => sdk });
+  const ready = cg.init();
+  t.mock.timers.tick(0);
+  await ready;
+  const result = cg.rewardedAd(() => undefined);
+  t.mock.timers.tick(AD_PLAY_LIMIT_MS - 1);
+  late()?.adFinished();
+  assert.equal(await result, true);
 });
