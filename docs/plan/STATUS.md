@@ -2,6 +2,12 @@
 
 Větev `release/v1` je pushnutá na origin (PetrStastny1/knot-grid), nesloučeno. Nic není nasazeno.
 
+## Herní UI (18. 12. 2026)
+- Návrh `docs/design/variants/game-ui/mockup.png`, porovnání před/po `/mnt/user-data/outputs/lightlock-game-ui.jpg`.
+- Medailon HRÁT, dlaždicová tlačítka, mapa komnat, horní lišta v jednom řádku, výhra s paprsky, jiskry a rozzáření dlaždic; 800×450 má domovskou obrazovku ve dvou sloupcích, krátké telefony skryjí dveře.
+- Výkon (4× zpomalené CPU, 7×7, dev server, headless): medián 60 fps v 2 ze 3 běhů jako před změnou (u staré verze 3 ze 4); první verze jisker měla 30.
+- Kontroly: lint, typecheck, 40 unit, build, 35 e2e + 3 přeskočené.
+
 ## Úvod po vrstvách (18. 12. 2026, po testu se skutečnými lidmi)
 - Petr i kamarád hráč úvod vůbec nepochopili („kliknu na 4 tečky“). Opraveno: 3 lekce (zóny 3×3 → nedotýkání 4×4 → světlo 4×4), cíl jednou větou EN/CS a živý seznam Zóny n/N · Bez dotyku · Vše svítí v celé Předsíni, ruka na první ťuk, sytější zóny, lekce bez trestu. Detaily v LOG.
 - „Tečky“ = uhlíky na polích bez světla; stará úroveň 1 je měla na všech 4 pečetích → prozrazené řešení. Výhra sama vadná nebyla (test s nezávislým rozhodčím nad všemi úrovněmi).

@@ -31,3 +31,10 @@ Viz docs/plan/STATUS.md (minor: 360 px telefon 40 px buňky, hodně čísel na p
 - Simulace prvních 15 s (390×844): lekce 1 vyřešená za ~10 s jen podle textu a ruky (PASS), lekce 2 cíl jasný a chyba se ukáže červeně (PASS pro pochopení, naivní hráč ale do 15 s nevyřeší – je to už hádanka), lekce 3 mimo 15 s (neověřeno lidmi).
 - Kontroly: lint, typecheck, 40 unit, build, 35 e2e + 3 přeskočené. Náhled `/tmp/lightlock-dist` (relativní cesty), storyboard `/mnt/user-data/outputs/lightlock-onboarding.jpg`.
 
+## Doplněk 18. 12. 2026 – herní UI
+
+- Po připomínce „vypadá to jako webový formulář“: hmatatelná tlačítka, ikony napřed, medailon HRÁT, mapa komnat, kompaktní lišta, slavnostnější výhra, jiskry a rozzáření dlaždic. Tokeny, přístupnost (tlačítka s textem/aria-label, reduced motion vypíná efekty) zůstávají.
+- Porovnání před/po: `/mnt/user-data/outputs/lightlock-game-ui.jpg`; návrh: `docs/design/variants/game-ui/mockup.png`.
+- Kontroly: lint, typecheck, 40 unit, build, 35 e2e + 3 přeskočené; snímky při hraní na úrovni před změnou (viz STATUS).
+- Opraven křehký e2e test denní úlohy (počet nápověd podle velikosti desky, ne pevně 7).
+
