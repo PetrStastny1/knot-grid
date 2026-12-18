@@ -23,3 +23,11 @@ Viz docs/plan/STATUS.md (minor: 360 px telefon 40 px buňky, hodně čísel na p
 - Opraveno: panel postupu komnaty na desktopu se po výhře obnoví; oltář je výrazný a ukazuje počet paprsků (dvě objímky), paprsky už nekreslí přes oltář; „Auto“ v nastavení; létající mince se při další úrovni uklidí. Nové e2e testy na panel a oltář.
 - Kontrola před odesláním (oddělený průchod manažera, ne nezávislý agent): `docs/reviews/2026-12-18-pre-submit.md`, verdikt NEODESÍLAT zatím – jediný otevřený major je M3 (lidé, CG QA nástroj, Safari, Chromebook).
 - Kontroly lokálně: lint, typecheck, 37 unit, 33 e2e + 3 přeskočené, build, CG build. CI na GitHubu neověřené (repozitář neexistuje).
+
+## Doplněk 18. 12. 2026 – první minuta po testu s lidmi
+
+- Signál: Petr i kamarád hráč nepochopili hru vůbec; kamarád navíc vyhrál ťukáním na „tečky“. Tečky = uhlíky na polích, kam nesvítí žádná pochodeň; stará úroveň 1 je měla na všech čtyřech pečetích, takže byla řešením zadarmo. Pravidlo výhry vadné není – nový test s nezávislým rozhodčím ho ověřuje nad všemi 132 úrovněmi.
+- Nově: lekce 1 jen zóny (3×3), lekce 2 nedotýkání (4×4), lekce 3 světlo (4×4, 1–2 tmavá pole); cíl jednou větou a živý seznam pravidel v Předsíni; ruka na první ťuk; sytější zóny a silnější hranice; lekce nestojí plameny; na úvodu „Lightlock · Tři krátké lekce“.
+- Simulace prvních 15 s (390×844): lekce 1 vyřešená za ~10 s jen podle textu a ruky (PASS), lekce 2 cíl jasný a chyba se ukáže červeně (PASS pro pochopení, naivní hráč ale do 15 s nevyřeší – je to už hádanka), lekce 3 mimo 15 s (neověřeno lidmi).
+- Kontroly: lint, typecheck, 40 unit, build, 35 e2e + 3 přeskočené. Náhled `/tmp/lightlock-dist` (relativní cesty), storyboard `/mnt/user-data/outputs/lightlock-onboarding.jpg`.
+

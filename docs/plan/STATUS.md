@@ -1,6 +1,13 @@
 # Stav – Lightlock / knot-grid (18. 12. 2026, balíček pro CrazyGames)
 
-Větev `release/v1` (sloučeno z `wp/core`), nic se nepushuje – vzdálený repozitář neexistuje (viz LOG). Nic není nasazeno.
+Větev `release/v1` je pushnutá na origin (PetrStastny1/knot-grid), nesloučeno. Nic není nasazeno.
+
+## Úvod po vrstvách (18. 12. 2026, po testu se skutečnými lidmi)
+- Petr i kamarád hráč úvod vůbec nepochopili („kliknu na 4 tečky“). Opraveno: 3 lekce (zóny 3×3 → nedotýkání 4×4 → světlo 4×4), cíl jednou větou EN/CS a živý seznam Zóny n/N · Bez dotyku · Vše svítí v celé Předsíni, ruka na první ťuk, sytější zóny, lekce bez trestu. Detaily v LOG.
+- „Tečky“ = uhlíky na polích bez světla; stará úroveň 1 je měla na všech 4 pečetích → prozrazené řešení. Výhra sama vadná nebyla (test s nezávislým rozhodčím nad všemi úrovněmi).
+- Simulace prvních 15 s na 390×844: `tools/onboarding/first-15s.mjs`; storyboard `/mnt/user-data/outputs/lightlock-onboarding.jpg`.
+- Testy: 40 unit, 35 e2e + 3 přeskočené (jeden běh pod zátěží měl 2 timeouty v „home shows the daily treasure“, opakovaný běh čistý), lint, typecheck, build.
+- Pořád platí M3: test s 5 lidmi, kteří hru neviděli – teď hlavně: pochopí lekci 3 (světlo) do 15 s?
 
 ## Hotovo
 - Pravidlo + generátor + řešič s prvky (zrcadlo, sloup, hranol, oltář), 132 úrovní (`npm run levels`), denní úloha (UTC seed), plameny, mince, relikvie (17), nápovědy, ukládání, CrazyGames adaptér (Basic/Full), lokální adaptér, zvuk, EN/CS, celé UI (domů, hra, komnaty, relikvie, nastavení, výhra, intro prvků, pravidla).
