@@ -1,6 +1,12 @@
 # Stav – Lightlock / knot-grid (18. 12. 2026, balíček pro CrazyGames)
 
-Větev `release/v1` je pushnutá na origin (PetrStastny1/knot-grid), nesloučeno. Nic není nasazeno.
+## Opravy po druhém názoru Codexu (18. 12. 2026)
+- Větev `fix/codex-review` z `origin/main` (fbe5b12), pushnutá, nesloučená. Nálezy: /home/claude/research/codex-review-2026-12-18.md (Lightlock + Cross-repo).
+- Hotovo: uložení v2 s migrací v1 (fixtura `src/game/storage/fixtures/save-v1-4981457.json` zapsaná kódem 4981457), obnova po polích + záloha `save.backup`, odměněná nápověda vázaná na desku, omezené čekání na reklamu bez odměny, odmítnutí staršího data denní úlohy. Rozhodnutí v LOG.
+- Kontroly: lint, typecheck, 49 unit, build, celá e2e sada (42 včetně 3 přeskočených) zelené lokálně; CI na větvi neověřeno.
+- Zbývá: review/merge Petrem; `submission/lightlock-crazygames.zip` je z buildu před opravami, před odesláním přestavět.
+
+Větev `release/v1` je pushnutá na origin (PetrStastny1/knot-grid), nesloučeno. Opravy po Codexu na `fix/codex-review`. Nic není nasazeno.
 
 ## Herní UI (18. 12. 2026)
 - Návrh `docs/design/variants/game-ui/mockup.png`, porovnání před/po `/mnt/user-data/outputs/lightlock-game-ui.jpg`.
@@ -38,7 +44,7 @@ Větev `release/v1` je pushnutá na origin (PetrStastny1/knot-grid), nesloučeno
 
 ## Čeká
 - Vytvořit privátní repozitář PetrStastny1/knot-grid → `git push -u origin main release/v1` → PR release/v1 → main → zelené CI (semgrep a gitleaks lokálně neověřeny).
-- Nezávislý game-critic (nový agent) nad `submission/lightlock-crazygames.zip` v režimu „kontrola před odesláním“ a Codex druhý názor na src/game/storage, src/game/logic/progress.ts, src/platform.
+- Nezávislý game-critic (nový agent) nad `submission/lightlock-crazygames.zip` v režimu „kontrola před odesláním“. Codex druhý názor proběhl, nálezy opravené na `fix/codex-review`.
 - Odeslání na CrazyGames nejdřív 10. 1. 2027, jen přes portal-submit a po Petrově „ano“.
 - Petr: potvrdit název Lightlock a plameny (LOG „k potvrzení“).
 - Před odesláním: obálky a video (portal-submit), test první minuty s 5 lidmi.
