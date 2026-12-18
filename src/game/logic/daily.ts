@@ -1,8 +1,17 @@
 // "Treasure of the day": one puzzle per UTC date, the same for every player.
 import { createRng } from './engine.ts';
-import { type Puzzle, generatePuzzle } from './torchlight.ts';
+import { type GenerateOptions, type Puzzle, generatePuzzle } from './torchlight.ts';
 
 const DAY_MS = 86_400_000;
+
+const DAILY_RECIPES: Omit<GenerateOptions, 'n' | 'target'>[] = [
+  { mirrors: 1 },
+  { mirrors: 1, pillars: 1 },
+  { prisms: 1 },
+  { altars: 1, mirrors: 1 },
+  {},
+  { pillars: 1, prisms: 1 },
+];
 
 /** YYYY-MM-DD of the UTC day that contains `ms`. */
 export function utcDateOf(ms: number): string {
@@ -26,10 +35,11 @@ function seedOf(utcDate: string): number {
 
 export function dailyPuzzle(utcDate: string): Puzzle {
   const seed = seedOf(utcDate);
-  const mirrors = seed % 3 === 0 ? 0 : 1;
+  // The day decides the temple elements, so every weekday feels a little different.
+  const recipe = DAILY_RECIPES[seed % DAILY_RECIPES.length];
   let fallback: Puzzle | null = null;
   for (let s = 0; ; s++) {
-    const p = generatePuzzle({ n: 7, target: 'hard', mirrors }, createRng(seed + s * 7919));
+    const p = generatePuzzle({ n: 7, target: 'hard', ...recipe }, createRng(seed + s * 7919));
     if (!p) continue;
     if (p.tier2 >= 1 && p.tier2 <= 4) return p;
     fallback ??= p;

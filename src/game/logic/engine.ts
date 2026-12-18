@@ -10,18 +10,19 @@ export interface PatternConstraint {
   patterns: Uint8Array[];
 }
 
-/** "Tile `target` is a seal, or at least one of `paths` is free of seals." */
+/** "Tile `target` is a seal, or at least `need` of `paths` are free of seals." */
 export interface LitConstraint {
   kind: 'lit';
   target: number;
   paths: number[][];
+  need: number;
   cells: number[];
 }
 
 export type Constraint = PatternConstraint | LitConstraint;
 
-export function lit(target: number, paths: number[][]): LitConstraint {
-  return { kind: 'lit', target, paths, cells: [target, ...new Set(paths.flat())] };
+export function lit(target: number, paths: number[][], need = 1): LitConstraint {
+  return { kind: 'lit', target, paths, need, cells: [target, ...new Set(paths.flat())] };
 }
 
 /** Returns cells it fixed, or null on contradiction. */
@@ -29,13 +30,13 @@ function propagateLit(state: Cell[], c: LitConstraint): number[] | null {
   const t = state[c.target];
   if (t === 1) return [];
   const open = c.paths.filter((p) => p.every((x) => state[x] !== 1));
-  if (open.length === 0) {
+  if (open.length < c.need) {
     if (t === 0) return null;
     state[c.target] = 1;
     return [c.target];
   }
-  if (t === 0 && open.length === 1) {
-    const fixed = open[0].filter((x) => state[x] === -1);
+  if (t === 0 && open.length === c.need) {
+    const fixed = [...new Set(open.flat())].filter((x) => state[x] === -1);
     fixed.forEach((x) => (state[x] = 0));
     return fixed;
   }
@@ -161,7 +162,7 @@ export interface LogicResult {
 
 /** Human-style solve: tier 1 to fixpoint, then single trials. No guessing. */
 export function logicSolve(size: number, cons: Constraint[], given?: Cell[]): LogicResult {
-  const state: Cell[] = given ? [...given] : new Array<Cell>(size).fill(-1);
+  const state: Cell[] = given ? [...given] : Array.from<Cell>({ length: size }).fill(-1);
   if (!propagate(state, cons)) return { solved: false, tier2Steps: 0, state };
   let tier2Steps = 0;
   for (;;) {
@@ -202,6 +203,6 @@ export function countSolutions(size: number, cons: Constraint[], limit = 2): num
       rec(next);
     }
   };
-  rec(new Array<Cell>(size).fill(-1));
+  rec(Array.from<Cell>({ length: size }).fill(-1));
   return count;
 }

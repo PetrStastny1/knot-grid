@@ -11,6 +11,7 @@ export interface BoardState {
   seals: number[];
   marks: number[];
   hinted: boolean;
+  shadows: number;
 }
 
 export interface Settings {
@@ -43,13 +44,13 @@ function parseProgress(v: unknown): Progress | null {
   if (!isObject(v) || !isObject(v.daily) || !isObject(v.solved) || !Array.isArray(v.relics)) return null;
   const { daily } = v;
   if (!isCount(v.coins) || !isCount(v.hints)) return null;
-  if (!Object.values(v.solved).every((g) => typeof g === 'boolean')) return null;
+  if (!Object.values(v.solved).every((f) => f === 1 || f === 2 || f === 3)) return null;
   if (!v.relics.every((r) => typeof r === 'string')) return null;
   if (!(daily.last === null || isDate(daily.last)) || !isCount(daily.streak) || !isCount(daily.best) || !isCount(daily.total)) return null;
   return {
     coins: v.coins,
     hints: v.hints,
-    solved: v.solved as Record<string, boolean>,
+    solved: v.solved as Progress['solved'],
     relics: v.relics as string[],
     daily: { last: daily.last, streak: daily.streak, best: daily.best, total: daily.total },
   };
@@ -59,8 +60,8 @@ function parseBoards(v: unknown): Record<string, BoardState> {
   if (!isObject(v)) return {};
   const out: Record<string, BoardState> = {};
   for (const [key, b] of Object.entries(v))
-    if (isObject(b) && isCellList(b.seals) && isCellList(b.marks) && typeof b.hinted === 'boolean')
-      out[key] = { seals: b.seals, marks: b.marks, hinted: b.hinted };
+    if (isObject(b) && isCellList(b.seals) && isCellList(b.marks) && typeof b.hinted === 'boolean' && isCount(b.shadows))
+      out[key] = { seals: b.seals, marks: b.marks, hinted: b.hinted, shadows: b.shadows };
   return out;
 }
 

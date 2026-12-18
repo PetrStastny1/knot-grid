@@ -1,4 +1,8 @@
-# Obrázky k vygenerování (směry 1 a 2 – chrámové téma)
+# Obrázky k vygenerování (volitelné vylepšení)
+
+Stav v1: hra je kompletní bez bitmap (CSS/SVG textury, světlo a stíny). Následující obrázky jsou volitelná pozdější vylepšení podle schváleného směru 1; obálky a video pro portál se dělají až skillem portal-submit. Název hry na obálce: Lightlock (k potvrzení).
+
+## Původní seznam (směry 1 a 2 – chrámové téma)
 
 Mockupy používají jen CSS/SVG (textura kamene je šum feTurbulence, světlo jsou SVG gradienty a rozmazání). Tyto obrázky by je nahradily. Vygenerovat až po výběru směru na bráně vzhledu; prompty pro ChatGPT/Codex, nejvýš 6 v dávce. Bez postav, bez klobouku a biče, bez loga či názvu existujících filmů a her, bez textu v obrázku.
 

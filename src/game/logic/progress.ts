@@ -10,16 +10,27 @@ export interface LevelRef {
 export interface Progress {
   coins: number;
   hints: number;
-  /** "chamberId/level" of every solved level; true when solved without a hint (gold edition). */
-  solved: Record<string, boolean>;
+  /** "chamberId/level" of every solved level with its best flames (1-3); 3 = gold edition. */
+  solved: Record<string, Flames>;
   /** Relic ids in the order they were found. */
   relics: string[];
   daily: { last: string | null; streak: number; best: number; total: number };
 }
 
+export type Flames = 1 | 2 | 3;
+
+/**
+ * A clean solve keeps all three flames. Every shadow (a placement that visibly breaks
+ * a rule) costs one flame; a hint caps the result at two. Never below one.
+ */
+export function flamesFor(shadows: number, usedHint: boolean): Flames {
+  const f = Math.max(1, 3 - shadows);
+  return (usedHint ? Math.min(f, 2) : f) as Flames;
+}
+
 export const START_HINTS = 3;
 export const HINT_PRICE = 60;
-export const REWARD = { solve: 10, gold: 10, chamber: 50, chamberHints: 1, daily: 40, dailyGold: 20 } as const;
+export const REWARD = { solve: 10, flame: 5, chamber: 50, chamberHints: 1, daily: 30, dailyFlame: 10 } as const;
 /** The Grand Vault opens once this many chambers are complete. */
 export const VAULT_AFTER = 4;
 
@@ -41,7 +52,7 @@ export function chamberSolvedCount(p: Progress, chamber: number): number {
 
 export function chamberGoldCount(p: Progress, chamber: number): number {
   let k = 0;
-  for (let level = 0; level < levelCount(chamber); level++) if (p.solved[levelKey({ chamber, level })] === true) k++;
+  for (let level = 0; level < levelCount(chamber); level++) if (p.solved[levelKey({ chamber, level })] === 3) k++;
   return k;
 }
 
@@ -71,22 +82,20 @@ export function nextLevel(p: Progress): LevelRef | null {
 
 export interface LevelReward {
   coins: number;
-  gold: boolean;
+  flames: Flames;
   firstSolve: boolean;
   /** Set when this solve completed the chamber for the first time. */
   relic: string | null;
   hints: number;
 }
 
-export function completeLevel(p: Progress, ref: LevelRef, usedHint: boolean): { progress: Progress; reward: LevelReward } {
+export function completeLevel(p: Progress, ref: LevelRef, flames: Flames): { progress: Progress; reward: LevelReward } {
   const key = levelKey(ref);
   const before = p.solved[key];
   const firstSolve = before === undefined;
-  const gold = !usedHint;
-  let coins = firstSolve ? REWARD.solve : 0;
-  if (gold && before !== true) coins += REWARD.gold;
-  const solved = { ...p.solved, [key]: before === true || gold };
-  let progress: Progress = { ...p, solved, coins: p.coins + coins };
+  const best = Math.max(before ?? 0, flames) as Flames;
+  let coins = (firstSolve ? REWARD.solve : 0) + REWARD.flame * (best - (before ?? 0));
+  let progress: Progress = { ...p, solved: { ...p.solved, [key]: best }, coins: p.coins + coins };
   let relic: string | null = null;
   let hints = 0;
   const relicId = CHAMBERS[ref.chamber].relic;
@@ -96,7 +105,7 @@ export function completeLevel(p: Progress, ref: LevelRef, usedHint: boolean): { 
     coins += REWARD.chamber;
     progress = { ...progress, coins: progress.coins + REWARD.chamber, hints: progress.hints + hints, relics: [...p.relics, relicId] };
   }
-  return { progress, reward: { coins, gold, firstSolve, relic, hints } };
+  return { progress, reward: { coins, flames, firstSolve, relic, hints } };
 }
 
 export interface DailyReward {
@@ -107,11 +116,11 @@ export interface DailyReward {
   counted: boolean;
 }
 
-export function completeDaily(p: Progress, utcDate: string, usedHint: boolean): { progress: Progress; reward: DailyReward } {
+export function completeDaily(p: Progress, utcDate: string, flames: Flames): { progress: Progress; reward: DailyReward } {
   const { last, streak, best, total } = p.daily;
   if (last === utcDate) return { progress: p, reward: { coins: 0, streak, relic: null, counted: false } };
   const nextStreak = last !== null && daysBetween(last, utcDate) === 1 ? streak + 1 : 1;
-  const coins = REWARD.daily + (usedHint ? 0 : REWARD.dailyGold);
+  const coins = REWARD.daily + REWARD.dailyFlame * flames;
   const milestone = STREAK_RELICS.find((s) => s.days === nextStreak && !p.relics.includes(s.relic));
   const relic = milestone?.relic ?? null;
   return {

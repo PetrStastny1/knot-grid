@@ -13,7 +13,7 @@ export function nextHint(p: Puzzle, seals: ReadonlySet<number>): Hint | null {
   if (wrong !== undefined) return { kind: 'remove', cell: wrong };
   const missing = p.seals.filter((c) => !seals.has(c));
   if (!missing.length) return null;
-  const state: Cell[] = new Array<Cell>(p.n * p.n).fill(-1);
+  const state: Cell[] = Array.from<Cell>({ length: p.n * p.n }).fill(-1);
   seals.forEach((c) => (state[c] = 1));
   propagate(state, constraintsFor(p));
   const forced = missing.find((c) => state[c] === 1);
