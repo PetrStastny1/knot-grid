@@ -2,3 +2,7 @@ node_modules/
 .worktrees/
 .handoff/
 shots/
+dist/
+test-results/
+playwright-report/
+preview-dist/

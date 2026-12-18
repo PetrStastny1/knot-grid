@@ -1,0 +1,78 @@
+import { expect, test } from '@playwright/test';
+import { expectNoErrors, saveWith, seedSave, solve, watchConsole } from './helpers.ts';
+
+test('home shows the daily treasure; it plays, pays and starts a streak', async ({ page }) => {
+  const errors = watchConsole(page);
+  await seedSave(page, saveWith([0], { progress: { coins: 0, hints: 9, solved: {}, relics: [], daily: { last: null, streak: 0, best: 0, total: 0 } } }));
+  await page.goto('./');
+  await expect(page.locator('.daily-card')).toContainText(/Treasure of the day/);
+  await page.locator('[data-act=daily]').click();
+  await expect(page.locator('.screen.play.is-daily')).toBeVisible();
+  const hint = page.locator('.tool[data-act=hint]:visible');
+  for (let k = 0; k < 7; k++) await hint.click();
+  await expect(page.locator('.sheet.solved')).toBeVisible();
+  await expect(page.locator('.streak-line')).toContainText('1');
+  await expect(page.locator('[data-act=copy]')).toBeVisible();
+  await page.locator('.solved-actions [data-act=home]').click();
+  await expect(page.locator('.daily-card')).toContainText(/streak 1/);
+  await expectNoErrors(errors);
+});
+
+test('chambers, levels, relics and settings open and close', async ({ page }) => {
+  const errors = watchConsole(page);
+  await seedSave(page, saveWith([0, 1]));
+  await page.goto('./');
+  await page.locator('[data-act=chambers]').click();
+  await expect(page.locator('.chamber')).toHaveCount(13);
+  await expect(page.locator('.chamber[data-chamber="3"]')).toBeDisabled();
+  await page.locator('.chamber[data-chamber="2"]').click();
+  await expect(page.locator('.level')).toHaveCount(10);
+  await page.locator('[data-act=close]').click();
+  await page.locator('.bar [data-act=home]').click();
+  await page.locator('[data-act=relics]').click();
+  await expect(page.locator('.relic-card')).toHaveCount(17);
+  await page.locator('.bar [data-act=home]').click();
+  await page.locator('[data-act=settings]').click();
+  await page.locator('[data-lang=cs]').click();
+  await expect(page.locator('[data-act=continue]')).toContainText('Pokračovat');
+  await expectNoErrors(errors);
+});
+
+test('a new element is introduced before its first level', async ({ page }) => {
+  await seedSave(page, saveWith([0]));
+  await page.goto('./');
+  await page.locator('[data-act=chambers]').click();
+  await page.locator('.chamber[data-chamber="1"]').click();
+  // Level 12 (index 1 of chamber 2) is the first mirror level; unlock it by solving level 11.
+  await page.locator('[data-level="0"]').click();
+  await solve(page, 1, 0);
+  await page.locator('[data-act=next]').click();
+  await expect(page.locator('.sheet.intro')).toBeVisible();
+  await page.locator('.sheet.intro [data-act=close]').click();
+  await expect(page.locator('.tile.mirror')).toHaveCount(1);
+});
+
+test('completing a chamber reveals its relic and continues to the next chamber', async ({ page }) => {
+  const save = saveWith([0]);
+  delete (save.progress.solved as Record<string, number>)['antechamber/9'];
+  await seedSave(page, save);
+  await page.goto('./');
+  await page.locator('[data-act=continue]').click();
+  await solve(page, 0, 9);
+  await expect(page.locator('.relic-reveal')).toBeVisible();
+  await expect(page.locator('.sheet.solved')).toContainText('Ember amphora');
+  await page.locator('[data-act=next]').click();
+  await expect(page.locator('.bar .mid strong')).toContainText('Hall of Mirrors');
+});
+
+test('hints: a hint places a correct seal; without hints the shop sheet offers coins and a way out', async ({ page }) => {
+  await seedSave(page, saveWith([], { progress: { coins: 100, hints: 1, solved: {}, relics: [], daily: { last: null, streak: 0, best: 0, total: 0 } } }));
+  await page.goto('./');
+  await page.locator('[data-act=continue]').click();
+  await page.locator('.tool[data-act=hint]:visible').click();
+  await expect(page.locator('.tile.seal')).toHaveCount(1);
+  await page.locator('.tool[data-act=hint]:visible').click();
+  await expect(page.locator('.sheet')).toContainText('Out of hints');
+  await page.locator('[data-act=buy]').click();
+  await expect(page.locator('.tile.seal')).toHaveCount(2);
+});
