@@ -1,6 +1,6 @@
 {
   "title": "Lightlock",
-  "tagline": "Zapečeť tmu. Otevři chrám.",
+  "tagline": "Logická hra s pečetěmi a světlem",
   "continue": "Pokračovat",
   "play": "Hrát",
   "chamberN": "Komnata {n}",
@@ -126,5 +126,15 @@
   "moreRules": "+{n} {n:pravidlo|pravidla|pravidel}",
   "flamesHint": "Vyřešeno s nápovědou · bez chyby",
   "flamesSlips": "{slips} {slips:chyba|chyby|chyb} · pro zlato to vyřeš čistě",
-  "music": "Hudba"
+  "music": "Hudba",
+  "welcome": "Tři krátké lekce",
+  "lessonN": "Lekce {n} ze 3",
+  "goalZones": "Polož jednu pečeť do každé barevné zóny.",
+  "goalTouch": "Teď se pečeti nesmí dotýkat – ani rohem.",
+  "goalLight": "Pochodně svítí na podlahu. Pečeť světlo zastaví. Každé prázdné pole musí svítit.",
+  "goalFull": "Jedna pečeť na zónu, bez dotyku, žádné pole ve tmě.",
+  "checkZones": "Zóny {n}/{total}",
+  "checkTouch": "Bez dotyku",
+  "checkLit": "Vše svítí",
+  "checkDark": "{n} ve tmě"
 }

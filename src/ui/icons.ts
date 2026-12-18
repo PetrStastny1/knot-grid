@@ -35,6 +35,8 @@ import keyboard from 'lucide-static/icons/keyboard.svg?raw';
 import copy from 'lucide-static/icons/copy.svg?raw';
 import sparkle from 'lucide-static/icons/sparkle.svg?raw';
 import film from 'lucide-static/icons/film.svg?raw';
+import circle from 'lucide-static/icons/circle.svg?raw';
+import hand from 'lucide-static/icons/pointer.svg?raw';
 
 const icons: Record<string, string> = {
   'amphora': amphora,
@@ -73,6 +75,8 @@ const icons: Record<string, string> = {
   'film': film,
   copy,
   sparkle,
+  circle,
+  'pointer': hand,
 };
 
 export function icon(name: string, className = 'ic'): string {

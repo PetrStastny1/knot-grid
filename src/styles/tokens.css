@@ -20,15 +20,18 @@
   --beam-core: #fff4d6;
   --beam-glow: rgba(255, 176, 72, 0.75);
 
-  /* Zone stones: warm, desaturated, distinct in hue and lightness. One green only (1); 5 is neutral ash. */
-  --zone-0: #8a7356;
-  --zone-1: #577a4c;
-  --zone-2: #6a5876;
-  --zone-3: #8d5f4c;
-  --zone-4: #4d6079;
-  --zone-5: #8c877c;
-  --zone-6: #4a7a8c;
-  --zone-7: #8a6878;
+  /* Zone stones: distinct in hue and lightness, saturated enough to tell apart at phone size
+     (first-minute test 18. 12.: muddy zones were not read as zones). One green only (1); 5 is neutral ash. */
+  --zone-0: #b8904f;
+  --zone-1: #5e9a4c;
+  --zone-2: #8b62b0;
+  --zone-3: #c0624a;
+  --zone-4: #4b78b8;
+  --zone-5: #a09a8e;
+  --zone-6: #3a9cae;
+  --zone-7: #b8688f;
+  --zone-edge: #050403;
+  --goal-ok: #9fd59a;
   --dark-tile: #0f0c0a;
 
   --font: -apple-system, system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;

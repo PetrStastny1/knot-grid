@@ -2,15 +2,23 @@ import { expect, test } from '@playwright/test';
 import { type Puzzle, evaluate } from '../src/game/logic/torchlight.ts';
 import { expectNoErrors, levels, saveWith, seedSave, solve, watchConsole } from './helpers.ts';
 
-test('a new player lands in level 1, sees darkness, solves it and moves on', async ({ page }) => {
+test('a new player lands in lesson 1 with a one-line goal, a checklist and a hand on the first tap', async ({ page }) => {
   const errors = watchConsole(page);
   await page.goto('./');
   await expect(page.locator('.board')).toBeVisible();
-  await expect(page.locator('.screen.play')).toBeVisible();
+  await expect(page.locator('.screen.play.lesson')).toBeVisible();
   const first = levels[0].levels[0];
-  // Wordless onboarding: the tiles that need seals are dark and one is pointed at.
-  await expect(page.locator('.tile.dark')).toHaveCount(first.seals.length);
+  await expect(page.locator('.goal-text')).toHaveText('Place one seal in every coloured zone.');
+  await expect(page.locator('[data-check=zones]')).toContainText('Zones 0/3');
+  await expect(page.locator('[data-check]')).toHaveCount(1);
+  // No torches and no darkness in the zones lesson: nothing marks the answer.
+  await expect(page.locator('.torch')).toHaveCount(0);
+  await expect(page.locator('.tile.dark')).toHaveCount(0);
   await expect(page.locator('.board.teaching')).toBeVisible();
+  await page.locator(`.tile[data-cell="${first.seals[0]}"]`).click();
+  await expect(page.locator('[data-check=zones]')).toContainText('Zones 1/3');
+  await expect(page.locator('.board.teaching')).toHaveCount(0);
+  await page.locator(`.tile[data-cell="${first.seals[0]}"]`).click();
   const started = Date.now();
   await solve(page, 0, 0);
   await expect(page.locator('.sheet.solved')).toBeVisible();
@@ -18,7 +26,27 @@ test('a new player lands in level 1, sees darkness, solves it and moves on', asy
   await expect(page.locator('.flames-big .fl.on')).toHaveCount(3);
   await page.locator('[data-act=next]').click();
   await expect(page.locator('.bar .mid span')).toContainText('2');
+  await expect(page.locator('[data-check]')).toHaveCount(2);
+  await solve(page, 0, 1);
+  await page.locator('[data-act=next]').click();
+  await expect(page.locator('[data-check=lit]')).toBeVisible();
+  await expect(page.locator('.torch').first()).toBeVisible();
   await expectNoErrors(errors);
+});
+
+test('the zones lesson takes any seal per zone; lesson 2 flags touching seals', async ({ page }) => {
+  await page.goto('./');
+  const [l1, l2] = [levels[0].levels[0], levels[0].levels[1]];
+  // The last tile of every zone, not the stored example.
+  for (let z = 0; z <= Math.max(...l1.zones); z++) await page.locator(`.tile[data-cell="${l1.zones.lastIndexOf(z)}"]`).click();
+  await expect(page.locator('.sheet.solved')).toBeVisible();
+  await expect(page.locator('.flames-big .fl.on')).toHaveCount(3);
+  await page.locator('[data-act=next]').click();
+  const a = l2.seals[0];
+  const touching = l2.zones.findIndex((z, c) => z >= 0 && z !== l2.zones[a] && Math.abs((c % 4) - (a % 4)) <= 1 && Math.abs(Math.floor(c / 4) - Math.floor(a / 4)) <= 1);
+  await page.locator(`.tile[data-cell="${a}"]`).click();
+  await page.locator(`.tile[data-cell="${touching}"]`).click();
+  await expect(page.locator('[data-check=touch]')).toHaveClass(/bad/);
 });
 
 for (const width of [390, 360])
@@ -40,7 +68,8 @@ test('a wrong seal the board does not reveal still costs a flame when it is take
       const ev = evaluate(p, new Set([c]));
       return ev.clashing.size === 0 && ev.doomed.size === 0 && ev.torchState.every((s) => s !== 'under');
     });
-  const level = levels[0].levels.findIndex((p) => quietTile(p as Puzzle) >= 0);
+  // The zones lesson has no wrong seal at all, so it is skipped.
+  const level = levels[0].levels.findIndex((p) => (p as Puzzle).rules !== 'zones' && quietTile(p as Puzzle) >= 0);
   expect(level).toBeGreaterThanOrEqual(0);
   const quiet = quietTile(levels[0].levels[level] as Puzzle);
   const seeded = saveWith([]);
@@ -70,7 +99,9 @@ test('a wrong seal the board does not reveal still costs a flame when it is take
 
 test('a wrong seal costs a flame and undo restores the board but not the flame', async ({ page }) => {
   await page.goto('./');
-  const first = levels[0].levels[0];
+  await solve(page, 0, 0);
+  await page.locator('[data-act=next]').click();
+  const first = levels[0].levels[1];
   const wrong = first.zones.findIndex((z, c) => z >= 0 && !first.seals.includes(c) && Math.abs((c % 4) - (first.seals[0] % 4)) <= 1 && Math.abs(Math.floor(c / 4) - Math.floor(first.seals[0] / 4)) <= 1);
   await page.locator(`.tile[data-cell="${first.seals[0]}"]`).click();
   await page.locator(`.tile[data-cell="${wrong}"]`).click();

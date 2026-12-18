@@ -28,7 +28,7 @@ import {
   type Progress,
   type Slips,
 } from '../game/logic/progress.ts';
-import { type Puzzle, elementsOf, evaluate } from '../game/logic/torchlight.ts';
+import { type Puzzle, elementsOf, evaluate, rightCells, usesLight, usesTouch } from '../game/logic/torchlight.ts';
 import type { Audio } from '../game/feedback/audio.ts';
 import type { SaveData, SaveHandle } from '../game/storage/save.ts';
 import { campaign, dailyPools } from '../content/levels.ts';
@@ -428,16 +428,18 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     const title = isDaily ? t('daily') : esc(chamberName(chamber!.id));
     const sub = mode.kind === 'level' ? t('levelOf', { n: mode.ref.level + 1, total: levelCount(mode.ref.chamber) }) : mode.date;
     const extras = elementsOf(puzzle);
-    const ruleText = [t('rule'), ...elementsOf(puzzle).map((e) => t(ELEMENT_TEXT[e]))].join(' ');
+    const goal = goalOf(mode);
+    const lessonNo = lessonOf(mode);
+    const ruleText = lessonNo ? t(goal!) : [t('rule'), ...elementsOf(puzzle).map((e) => t(ELEMENT_TEXT[e]))].join(' ');
     const p = progress();
-    screen.className = `screen play ${isDaily ? 'is-daily' : ''}`;
+    screen.className = `screen play ${isDaily ? 'is-daily' : ''} ${goal ? 'has-goal' : ''} ${lessonNo ? 'lesson' : ''}`;
     screen.innerHTML = `
       <aside class="side side-left">
         <section class="panel">
           <p class="eyebrow">${isDaily ? esc(mode.date) : `${t('chamberN', { n: mode.ref.chamber + 1 })}`}</p>
           <h3>${title}</h3>
           <p>${esc(ruleText)}</p>
-          <div class="rule-art">${ruleArt()}</div>
+          ${lessonNo && lessonNo < 3 ? '' : `<div class="rule-art">${ruleArt()}</div>`}
         </section>
         ${mode.kind === 'level' ? `<section class="panel" data-chamber-progress>${chamberProgress(mode.ref)}</section>` : ''}
       </aside>
@@ -448,6 +450,15 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
           <button class="round" data-act="settings" aria-label="${t('settings')}">${icon('settings')}</button>
         </header>
         <div class="stage-wrap">
+          ${
+            goal
+              ? `<section class="goal" data-goal>
+            ${lessonNo ? `<p class="goal-eyebrow">${lessonNo === 1 && !data().onboarded ? `${t('title')} · ${t('welcome')}` : t('lessonN', { n: lessonNo })}</p>` : ''}
+            <p class="goal-text">${esc(t(goal))}</p>
+            <ul class="checklist" data-checklist aria-live="polite"></ul>
+          </section>`
+              : ''
+          }
           <div class="status">
             <span class="chip seals-chip"><span class="seal-dot"></span><b data-seal-count></b><span class="pips" data-pips></span></span>
             <span class="chip flames-chip" data-flames title="${t('flamesHelp')}"></span>
@@ -456,7 +467,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
           <div class="stage" data-stage></div>
           ${mode.kind === 'level' ? `<div class="descent mini" aria-hidden="true" data-descent-mini>${descent(mode.ref)}</div>` : `<p class="daily-note">${icon('flame')}${currentStreak(p, mode.date) ? t('streak', { n: currentStreak(p, mode.date) }) : t('streakStart')}</p>`}
         </div>
-        <button class="rule-strip" data-act="rules"><span class="rule-art">${ruleArt()}</span><p>${esc(t('ruleShort'))}</p>${extras.length ? `<span class="more">${esc(t('moreRules', { n: extras.length }))}</span>` : ''}</button>
+        <button class="rule-strip" data-act="rules" ${lessonNo ? 'hidden' : ''}><span class="rule-art">${ruleArt()}</span><p>${esc(t('ruleShort'))}</p>${extras.length ? `<span class="more">${esc(t('moreRules', { n: extras.length }))}</span>` : ''}</button>
         <div class="tools" data-tools-phone></div>
       </section>
       <aside class="side side-right">
@@ -562,12 +573,40 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     play.board.layout(Math.max(wrap.clientWidth, stage.clientWidth), wrap.clientHeight - used);
   }
 
-  /** Levels 1-3 point at the next dark tile that takes a seal, until the player has the idea. */
+  /**
+   * The hand shows the first tap: in lesson 1 on a tile of the first zone, in the light
+   * lesson on a dark tile (only a seal can stand in the dark). It goes after the first seal.
+   */
   function teachingCell(): number | null {
-    if (!play || play.mode.kind !== 'level' || play.mode.ref.chamber !== 0 || play.mode.ref.level > 2 || play.done) return null;
+    if (!play || play.done || play.seals.size > 0) return null;
+    const lesson = lessonOf(play.mode);
+    if (lesson === 1) return play.puzzle.seals[0];
+    if (lesson !== 3) return null;
     const ev = evaluate(play.puzzle, play.seals);
-    const next = play.puzzle.seals.find((c) => !play!.seals.has(c) && ev.dark[c]);
-    return next ?? null;
+    return play.puzzle.seals.find((c) => ev.dark[c]) ?? null;
+  }
+
+  /** The visible goal checklist: zones filled, no touching, all lit (only the rules this board uses). */
+  function drawChecklist(ev: ReturnType<typeof evaluate>) {
+    const list = screen.querySelector<HTMLElement>('[data-checklist]');
+    if (!list || !play) return;
+    const p = play.puzzle;
+    const zoneCount = Math.max(...p.zones) + 1;
+    const darkCount = ev.dark.filter(Boolean).length;
+    const items: { key: string; ok: boolean; bad: boolean; text: string }[] = [
+      { key: 'zones', ok: ev.sealedZones.size === zoneCount && ev.crowdedZones.size === 0, bad: ev.crowdedZones.size > 0, text: t('checkZones', { n: ev.sealedZones.size, total: zoneCount }) },
+    ];
+    if (usesTouch(p)) items.push({ key: 'touch', ok: ev.touching.size === 0, bad: ev.touching.size > 0, text: t('checkTouch') });
+    if (usesLight(p)) items.push({ key: 'lit', ok: darkCount === 0, bad: false, text: darkCount ? `${t('checkLit')} · ${t('checkDark', { n: darkCount })}` : t('checkLit') });
+    const html = items
+      .map((i) => `<li class="check ${i.ok ? 'ok' : ''} ${i.bad ? 'bad' : ''}" data-check="${i.key}">${icon(i.ok ? 'check' : i.bad ? 'x' : 'circle')}<span>${esc(i.text)}</span></li>`)
+      .join('');
+    if (list.innerHTML === html) return;
+    const before = new Map([...list.querySelectorAll<HTMLElement>('[data-check]')].map((el) => [el.dataset.check, el.textContent]));
+    list.innerHTML = html;
+    list.querySelectorAll<HTMLElement>('[data-check]').forEach((el) => {
+      if (before.size && before.get(el.dataset.check) !== el.textContent) el.classList.add('bump');
+    });
   }
 
   function refreshPlay(changed?: number) {
@@ -575,6 +614,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     const ev = evaluate(play.puzzle, play.seals);
     play.board.update({ seals: play.seals, marks: play.marks, evaluation: ev }, changed);
     play.board.teach(teachingCell());
+    drawChecklist(ev);
     const zoneCount = Math.max(...play.puzzle.zones) + 1;
     screen.querySelector('[data-seal-count]')!.textContent = `${play.seals.size}/${zoneCount}`;
     screen.querySelector('[data-pips]')!.innerHTML = Array.from({ length: zoneCount }, (_, i) => `<i class="${i < ev.sealedZones.size ? 'on' : ''}"></i>`).join('');
@@ -648,10 +688,10 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   function settleSlips(before: ReadonlySet<number>, faultsRose: boolean) {
     if (!play) return;
     const was = play.slips;
-    play.slips = chargeSlips(play.puzzle.seals, before, play.seals, faultsRose, was);
+    play.slips = chargeSlips(rightCells(play.puzzle), before, play.seals, faultsRose, was);
     if (play.slips.count === was.count) return;
     refreshPlay();
-    const right = new Set(play.puzzle.seals);
+    const right = new Set(rightCells(play.puzzle));
     const takenBack = [...before].filter((c) => !play!.seals.has(c) && !right.has(c) && !was.charged.includes(c));
     const exposed = play.slips.charged.filter((c) => !was.charged.includes(c));
     for (const c of [...takenBack, ...exposed]) play.board.flash(c, 'slip');
@@ -979,6 +1019,17 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   // A new player lands straight in the first level; everyone else on the home screen.
   if (!data().onboarded) startLevel({ chamber: 0, level: 0 });
   else showHome();
+}
+
+/** Lesson number (1-3) of the first three levels, else 0. */
+function lessonOf(mode: Mode): number {
+  return mode.kind === 'level' && mode.ref.chamber === 0 && mode.ref.level < 3 ? mode.ref.level + 1 : 0;
+}
+
+/** The one-line goal shown above the board through the first chamber. */
+function goalOf(mode: Mode): 'goalZones' | 'goalTouch' | 'goalLight' | 'goalFull' | null {
+  if (mode.kind !== 'level' || mode.ref.chamber !== 0) return null;
+  return (['goalZones', 'goalTouch', 'goalLight'] as const)[mode.ref.level] ?? 'goalFull';
 }
 
 const ELEMENT_TEXT = { reach: 'ruleReach', mirror: 'ruleMirror', pillar: 'rulePillar', prism: 'rulePrism', altar: 'ruleAltar' } as const;

@@ -1,6 +1,6 @@
 {
   "title": "Lightlock",
-  "tagline": "Seal the dark. Open the temple.",
+  "tagline": "A logic puzzle of seals and light",
   "continue": "Continue",
   "play": "Play",
   "chamberN": "Chamber {n}",
@@ -126,5 +126,15 @@
   "moreRules": "+{n} {n:rule|rules}",
   "flamesHint": "Solved with a hint · no slips",
   "flamesSlips": "{slips} {slips:slip|slips} · solve it clean for gold",
-  "music": "Music"
+  "music": "Music",
+  "welcome": "Three quick lessons",
+  "lessonN": "Lesson {n} of 3",
+  "goalZones": "Place one seal in every coloured zone.",
+  "goalTouch": "Now seals must never touch – not even corner to corner.",
+  "goalLight": "Torches light the floor. A seal stops the light. Every empty tile must be lit.",
+  "goalFull": "One seal per zone, no touching, no dark tile.",
+  "checkZones": "Zones {n}/{total}",
+  "checkTouch": "No touching",
+  "checkLit": "All lit",
+  "checkDark": "{n} dark"
 }

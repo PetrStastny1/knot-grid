@@ -135,8 +135,8 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
   box-shadow: 0 0 0 1px rgba(232, 200, 140, 0.22), 0 0 0 5px #1a1510, 0 0 0 6px rgba(232, 200, 140, 0.12), 0 26px 60px rgba(0, 0, 0, 0.7); }
 .tiles { position: absolute; left: calc(var(--rim) * var(--cell)); top: calc(var(--rim) * var(--cell));
   display: grid; grid-template-columns: repeat(var(--n), var(--cell)); grid-auto-rows: var(--cell); }
-.tile { --zone: #555; --zone-edge: #070504; position: relative; border: 0; padding: 0; margin: 0; border-radius: 0;
-  background-color: color-mix(in oklab, var(--zone) 34%, #15110d);
+.tile { --zone: #555; position: relative; border: 0; padding: 0; margin: 0; border-radius: 0;
+  background-color: color-mix(in oklab, var(--zone) 46%, #15110d);
   transition: background-color 420ms var(--ease), filter 420ms var(--ease);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.4); outline: none; touch-action: manipulation; overflow: hidden; }
 /* Floor mosaics: each zone has its own pattern, so zones read without relying on colour. */
@@ -149,11 +149,11 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .tile.zt5::before { background: repeating-linear-gradient(0deg, rgba(255, 240, 210, 0.13) 0 2px, transparent 2px 8px); }
 .tile.zt6::before { background: conic-gradient(from 45deg, rgba(255, 240, 210, 0.12) 25%, transparent 0 50%, rgba(255, 240, 210, 0.12) 0 75%, transparent 0) 0 0 / 50% 50%; }
 .tile.zt7::before { background: repeating-linear-gradient(90deg, rgba(255, 240, 210, 0.13) 0 2px, transparent 2px 8px); }
-.tile.et { box-shadow: inset 0 3px 0 var(--zone-edge), inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
-.tile.eb { box-shadow: inset 0 -3px 0 var(--zone-edge), inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
-.tile.et.eb { box-shadow: inset 0 3px 0 var(--zone-edge), inset 0 -3px 0 var(--zone-edge); }
-.tile.el { border-left: 3px solid var(--zone-edge); }
-.tile.er { border-right: 3px solid var(--zone-edge); }
+.tile.et { box-shadow: inset 0 4px 0 var(--zone-edge), inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.tile.eb { box-shadow: inset 0 -4px 0 var(--zone-edge), inset 0 0 0 1px rgba(0, 0, 0, 0.4); }
+.tile.et.eb { box-shadow: inset 0 4px 0 var(--zone-edge), inset 0 -4px 0 var(--zone-edge); }
+.tile.el { border-left: 4px solid var(--zone-edge); }
+.tile.er { border-right: 4px solid var(--zone-edge); }
 /* Light on the floor: warm and bright where any beam passes. */
 .tile.lit { background-color: color-mix(in oklab, var(--zone) 72%, #d9a960); }
 .tile.lit::before { opacity: 0.75; }
@@ -252,10 +252,40 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .torch.under .torch-cup { box-shadow: 0 0 0 2px var(--danger), 0 0 12px rgba(239, 122, 98, 0.6); }
 .torch.under b { color: #ffd1c6; }
 .teach-hand { position: absolute; left: calc(var(--x, 0) * var(--cell)); top: calc(var(--y, 0) * var(--cell)); width: calc(var(--cell) * 0.9); height: calc(var(--cell) * 0.9);
-  translate: -50% -50%; border-radius: 50%; border: 3px solid rgba(255, 226, 160, 0.9); opacity: 0; pointer-events: none; z-index: 6; }
-.board.teaching .teach-hand { animation: tap-hint 1.6s ease-out infinite 0.8s; }
+  translate: -50% -50%; opacity: 0; pointer-events: none; z-index: 6; }
+.teach-ring { position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(255, 226, 160, 0.95); opacity: 0; }
+.teach-finger { position: absolute; left: 42%; top: 46%; width: max(34px, calc(var(--cell) * 0.62)); height: max(34px, calc(var(--cell) * 0.62)); color: #fff7e6;
+  filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.8)); }
+.teach-finger .ic { width: 100%; height: 100%; fill: rgba(30, 22, 14, 0.85); stroke-width: 1.6; }
+.board.teaching .teach-hand { opacity: 1; }
+.board.teaching .teach-ring { animation: tap-hint 1.6s ease-out infinite 0.55s; }
+.board.teaching .teach-finger { animation: finger-tap 1.6s ease-in-out infinite; }
+@keyframes finger-tap { 0%, 100% { transform: translate(18%, 22%); } 35% { transform: translate(0, 0) scale(0.92); } 50% { transform: translate(0, 0) scale(0.92); } }
+/* The hand keeps moving while a new player looks at the board (it would freeze with the idle pause). */
+.idle .board.teaching .teach-ring, .idle .board.teaching .teach-finger { animation-play-state: running !important; }
+/* Lessons without torches: the zones are the whole picture, so they show in full colour. */
+.board.no-light .tile:not(.fixture) { background-color: color-mix(in oklab, var(--zone) 90%, #000); }
+.board.no-light .tile::before { opacity: 0.4; }
+.board.no-light .tile.zone-done:not(.seal) { background-color: color-mix(in oklab, var(--zone) 80%, #ffe2a0); filter: none; }
 @keyframes tap-hint { 0% { opacity: 0; transform: scale(1.5); } 30% { opacity: 1; transform: scale(0.9); } 45% { transform: scale(1); } 100% { opacity: 0; transform: scale(1.25); } }
 .board.static .torch-glow { animation: none; }
+
+/* ------------------------------------------------------------------ goal (first chamber) */
+.goal { display: grid; gap: 8px; justify-items: center; text-align: center; padding: 0 4px; }
+.goal-eyebrow { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+.goal-text { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 650; color: var(--text); max-width: 34ch; text-wrap: balance; }
+.checklist { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.check { height: 30px; padding: 0 11px 0 8px; border-radius: 15px; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 650;
+  background: rgba(20, 17, 13, 0.7); border: 1px solid var(--line-strong); color: var(--text-2); font-variant-numeric: tabular-nums; transition: background var(--t-mid), border-color var(--t-mid); }
+.check .ic { width: 16px; height: 16px; color: var(--text-3); }
+.check.ok { color: #e6ffe2; border-color: rgba(159, 213, 154, 0.7); background: rgba(70, 110, 60, 0.35); }
+.check.ok .ic { color: var(--goal-ok); }
+.check.bad { color: #ffd9cf; border-color: var(--danger); background: rgba(140, 50, 30, 0.35); }
+.check.bad .ic { color: var(--danger); }
+.check.bump { animation: pop 420ms var(--ease-out-back); }
+.lesson .status, .play.lesson .rule-strip { display: none !important; }
+.has-goal .seals-chip { display: none; }
+.play.lesson .goal-text { font-size: 19px; }
 
 /* ------------------------------------------------------------------ play */
 .play .side { display: none; }
@@ -473,6 +503,9 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
   .play .side { display: none !important; }
   .play .main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 16px; row-gap: 10px;
     grid-template-areas: 'bar bar' 'stage status' 'stage tools' 'stage desc'; }
+  .play.has-goal .main { grid-template-rows: auto auto auto minmax(0, 1fr) auto; grid-template-areas: 'bar bar' 'stage goal' 'stage status' 'stage tools' 'stage desc'; }
+  .play .goal { grid-area: goal; justify-items: start; text-align: left; }
+  .play .goal-text { font-size: 15px; }
   .play .main > .bar { grid-area: bar; }
   .play .main .bar .round { width: 40px; height: 40px; }
   .play .main .bar .mid strong { font-size: 18px; }

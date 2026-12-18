@@ -80,6 +80,10 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
   const hand = document.createElement('div');
   hand.className = 'teach-hand';
   hand.setAttribute('aria-hidden', 'true');
+  // A finger above the tap ring, so the first tap reads as "touch here".
+  hand.innerHTML = `<span class="teach-ring"></span><span class="teach-finger">${icon('pointer')}</span>`;
+  // The first two lessons have no torches: zones show in full colour.
+  if (puzzle.rules) root.classList.add('no-light');
   root.append(plate, tilesEl, beamsEl, torchesEl, hand);
 
   const fixtureAt = new Map(fixtures.map((f) => [f.cell, f.kind]));
