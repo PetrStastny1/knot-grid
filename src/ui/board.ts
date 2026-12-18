@@ -275,6 +275,7 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
         tile.classList.toggle('mark', view.marks.has(c));
         tile.classList.toggle('clash', ev.clashing.has(c));
         tile.classList.toggle('zone-done', ev.sealedZones.has(zones[c]));
+        if (altarSet.has(c)) tile.dataset.beams = String(Math.min(2, ev.light[c]));
         if (seal !== wasSeal || !prevSeals)
           tile.innerHTML = `${seal ? '<span class="medal"><i></i></span>' : ''}${altarSet.has(c) ? '<span class="altar-mark"></span>' : ''}<span class="ember"></span>`;
         if (seal && !wasSeal && changed === c) {

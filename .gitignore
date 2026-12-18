@@ -6,3 +6,9 @@ dist/
 test-results/
 playwright-report/
 preview-dist/
+submission/**/*.png
+submission/**/*.jpg
+submission/*.jpg
+submission/**/*.mp4
+submission/*.zip
+review/

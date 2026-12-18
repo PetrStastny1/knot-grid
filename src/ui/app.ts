@@ -404,6 +404,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     leavePlay();
     closeLayer();
     wake();
+    // Coins still flying from the last win would cross the next screen (or its element card).
+    document.querySelectorAll('.flying-coin').forEach((coin) => coin.remove());
     const puzzle = puzzleOf(mode);
     const saved = data().boards[boardKey(mode)];
     const board = createBoard(puzzle, (cell, alt) => onTile(cell, alt));
@@ -437,7 +439,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
           <p>${esc(ruleText)}</p>
           <div class="rule-art">${ruleArt()}</div>
         </section>
-        ${mode.kind === 'level' ? `<section class="panel"><p class="eyebrow">${t('chamberProgress', { n: chamberSolvedCount(p, mode.ref.chamber), total: levelCount(mode.ref.chamber) })}</p><div class="descent">${descent(mode.ref)}</div></section>` : ''}
+        ${mode.kind === 'level' ? `<section class="panel" data-chamber-progress>${chamberProgress(mode.ref)}</section>` : ''}
       </aside>
       <section class="main">
         <header class="bar">
@@ -452,7 +454,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
             ${coinChip()}
           </div>
           <div class="stage" data-stage></div>
-          ${mode.kind === 'level' ? `<div class="descent mini" aria-hidden="true">${descent(mode.ref)}</div>` : `<p class="daily-note">${icon('flame')}${currentStreak(p, mode.date) ? t('streak', { n: currentStreak(p, mode.date) }) : t('streakStart')}</p>`}
+          ${mode.kind === 'level' ? `<div class="descent mini" aria-hidden="true" data-descent-mini>${descent(mode.ref)}</div>` : `<p class="daily-note">${icon('flame')}${currentStreak(p, mode.date) ? t('streak', { n: currentStreak(p, mode.date) }) : t('streakStart')}</p>`}
         </div>
         <button class="rule-strip" data-act="rules"><span class="rule-art">${ruleArt()}</span><p>${esc(t('ruleShort'))}</p>${extras.length ? `<span class="more">${esc(t('moreRules', { n: extras.length }))}</span>` : ''}</button>
         <div class="tools" data-tools-phone></div>
@@ -499,12 +501,17 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     );
   }
 
+  function chamberProgress(ref: LevelRef): string {
+    const n = chamberSolvedCount(progress(), ref.chamber);
+    return `<p class="eyebrow">${t('chamberProgress', { n, total: levelCount(ref.chamber) })}</p><div class="descent">${descent(ref)}</div>`;
+  }
+
   function descent(ref: LevelRef): string {
     const p = progress();
     return Array.from({ length: levelCount(ref.chamber) }, (_, l) => {
       const key = levelKey({ chamber: ref.chamber, level: l });
-      const cls = l === ref.level ? 'now' : key in p.solved ? (p.solved[key] === 3 ? 'gold' : 'done') : levelUnlocked(p, { chamber: ref.chamber, level: l }) ? '' : 'lock';
-      return `<i class="${cls}">${l + 1}</i>`;
+      const state = key in p.solved ? (p.solved[key] === 3 ? 'gold' : 'done') : levelUnlocked(p, { chamber: ref.chamber, level: l }) ? '' : 'lock';
+      return `<i class="${l === ref.level ? `now ${state}` : state}">${l + 1}</i>`;
     }).join('');
   }
 
@@ -763,6 +770,10 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     const flames = flamesFor(current.slips.count, current.hinted);
     const { progress: p, reward } = completeLevel(progress(), ref, flames);
     setProgress(p);
+    const panel = screen.querySelector<HTMLElement>('[data-chamber-progress]');
+    if (panel) panel.innerHTML = chamberProgress(ref);
+    const mini = screen.querySelector<HTMLElement>('[data-descent-mini]');
+    if (mini) mini.innerHTML = descent(ref);
     if (reward.relic) platform.happytime();
     window.setTimeout(() => showSolved({ coins: reward.coins, flames, slips: current.slips.count, relic: reward.relic, hints: reward.hints, daily: null, ref }), delay);
   }

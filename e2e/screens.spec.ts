@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { expectNoErrors, saveWith, seedSave, solve, watchConsole } from './helpers.ts';
+import { expectNoErrors, levels, saveWith, seedSave, solve, watchConsole } from './helpers.ts';
 
 test('home shows the daily treasure; it plays, pays and starts a streak', async ({ page }) => {
   const errors = watchConsole(page);
@@ -100,4 +100,25 @@ test('hints: a hint places a correct seal; without hints the shop sheet offers c
   await expect(page.locator('.sheet')).toContainText('Out of hints');
   await page.locator('[data-act=buy]').click();
   await expect(page.locator('.tile.seal')).toHaveCount(2);
+});
+
+test('desktop: the chamber progress panel counts the level just solved', async ({ page }, info) => {
+  test.skip(info.project.name !== 'desktop', 'the side panel is desktop only');
+  await page.goto('./');
+  await expect(page.locator('[data-chamber-progress] .eyebrow')).toContainText('0/10');
+  await solve(page, 0, 0);
+  await expect(page.locator('[data-chamber-progress] .eyebrow')).toContainText('1/10');
+  await expect(page.locator('[data-chamber-progress] .descent i').first()).toHaveClass(/gold/);
+});
+
+test('an altar shows how many of its two beams reach it', async ({ page }) => {
+  await seedSave(page, saveWith([0, 1, 2, 3, 4, 5, 6, 7]));
+  await page.goto('./');
+  await page.locator('[data-act=chambers]').click();
+  await page.locator('.chamber[data-chamber="8"]').click();
+  await page.locator('[data-level="0"]').click();
+  const altar = page.locator(`.tile[data-cell="${levels[8].levels[0].altars[0]}"]`);
+  await expect(altar.locator('.altar-mark')).toBeVisible();
+  await solve(page, 8, 0);
+  await expect(altar).toHaveAttribute('data-beams', '2');
 });

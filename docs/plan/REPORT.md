@@ -16,3 +16,10 @@ Skutečné CrazyGames SDK (jen fake SDK v testech), Safari/iOS, slabý Chromeboo
 
 ## Otevřené body
 Viz docs/plan/STATUS.md (minor: 360 px telefon 40 px buňky, hodně čísel na pochodních, bez archivu denních úloh).
+
+## Doplněk 18. 12. 2026 – balíček pro CrazyGames
+
+- Obálky (3), videa (na šířku 1920×1080, na výšku 1080×1620), srovnání obálek se hrou, CG zip, EN texty a kontrolní seznam jsou v `submission/` (viz `submission/CHECKLIST.md`).
+- Opraveno: panel postupu komnaty na desktopu se po výhře obnoví; oltář je výrazný a ukazuje počet paprsků (dvě objímky), paprsky už nekreslí přes oltář; „Auto“ v nastavení; létající mince se při další úrovni uklidí. Nové e2e testy na panel a oltář.
+- Kontrola před odesláním (oddělený průchod manažera, ne nezávislý agent): `docs/reviews/2026-12-18-pre-submit.md`, verdikt NEODESÍLAT zatím – jediný otevřený major je M3 (lidé, CG QA nástroj, Safari, Chromebook).
+- Kontroly lokálně: lint, typecheck, 37 unit, 33 e2e + 3 přeskočené, build, CG build. CI na GitHubu neověřené (repozitář neexistuje).

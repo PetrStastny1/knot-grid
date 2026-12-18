@@ -1,10 +1,10 @@
-# Stav – Lightlock / knot-grid (18. 12. 2026)
+# Stav – Lightlock / knot-grid (18. 12. 2026, balíček pro CrazyGames)
 
 Větev `release/v1` (sloučeno z `wp/core`), nic se nepushuje – vzdálený repozitář neexistuje (viz LOG). Nic není nasazeno.
 
 ## Hotovo
 - Pravidlo + generátor + řešič s prvky (zrcadlo, sloup, hranol, oltář), 132 úrovní (`npm run levels`), denní úloha (UTC seed), plameny, mince, relikvie (17), nápovědy, ukládání, CrazyGames adaptér (Basic/Full), lokální adaptér, zvuk, EN/CS, celé UI (domů, hra, komnaty, relikvie, nastavení, výhra, intro prvků, pravidla).
-- Testy: 37 unit, 30 e2e + 2 přeskočené (desktop + telefon), lint, typecheck, build, CG build – vše zelené lokálně.
+- Testy: 37 unit, 33 e2e + 3 přeskočené (desktop + telefon), lint, typecheck, build, CG build – vše zelené lokálně.
 - CI workflow `.github/workflows/ci.yml` (neověřeno na GitHubu).
 - Kontroly: docs/reviews/v1-reviews.md (code review, QA, vizuální, kritik – manažerské průchody, ne nezávislé).
 - Náhled: `preview-dist/` (relativní cesty, `npm run build:preview`), CG build `dist/crazygames/`.
@@ -15,16 +15,23 @@ Větev `release/v1` (sloučeno z `wp/core`), nic se nepushuje – vzdálený rep
 - M2 hotovo: každá špatná pečeť stojí plamen (stín nebo odebrání), plameny do 0, zlatá jen čistě.
 - Výkon: 4× zpomalené CPU, 7×7: při hraní průměr 55 fps (1440×900) a 61 fps (390×844), v klidu 60 fps; dřív 20–30 fps.
 - Minory: texty, CS tvary, 360 px → 44 px, zóny, hudba.
-- B1 (obálky, video) a M3 (test s 5 lidmi, CG QA nástroj, Safari, Chromebook) zůstávají.
+- B1 hotovo: obálky 1920×1080, 800×1200, 800×800 a videa 1920×1080 a 1080×1620 (2:3 podle docs CG) ze skutečného buildu, nástroje `tools/store/`, balíček `submission/`.
+- M3 (test s 5 lidmi, CG QA nástroj se skutečným SDK, Safari, Chromebook) zůstává – jen Petr / lidé.
+
+## Balíček k odeslání (submission/)
+- `lightlock-crazygames.zip` (Basic, 60 kB), `covers/`, `video/`, `screenshots/`, `lightlock-obalky-vs-hra.jpg`, `STORE.md` (EN texty), `CHECKLIST.md` (sekce A strategie → důkazy).
+- Obrázky, videa a zip nejsou v gitu (`.gitignore`), vyrábí je `tools/store/*` z buildu.
+- Kontrola před odesláním: docs/reviews/2026-12-18-pre-submit.md – NEODESÍLAT zatím (jen M3 + chybí nezávislý agent), jinak bez blockeru.
 
 ## Čeká
 - Vytvořit privátní repozitář PetrStastny1/knot-grid → `git push -u origin main release/v1` → PR release/v1 → main → zelené CI (semgrep a gitleaks lokálně neověřeny).
-- Nezávislý game-critic nad tímto buildem (hratelná verze) a Codex druhý názor na src/game/storage, src/game/logic/progress.ts, src/platform.
+- Nezávislý game-critic (nový agent) nad `submission/lightlock-crazygames.zip` v režimu „kontrola před odesláním“ a Codex druhý názor na src/game/storage, src/game/logic/progress.ts, src/platform.
+- Odeslání na CrazyGames nejdřív 10. 1. 2027, jen přes portal-submit a po Petrově „ano“.
 - Petr: potvrdit název Lightlock a plameny (LOG „k potvrzení“).
 - Před odesláním: obálky a video (portal-submit), test první minuty s 5 lidmi.
 
 ## Otevřené body (minor)
 - Telefon na šířku 38 px buňky.
-- Na desktopu se panel postupu komnaty po dokončení komnaty neobnoví; oltář je na 7×7 málo výrazný (minory z kritiky mimo zadání).
+- Dveře po každé výhře (~1 s navíc), prázdno kolem malých desek na telefonu, zvuk mincí dozní na další obrazovce (docs/reviews/2026-12-18-pre-submit.md).
 - Archiv posledních 7 denních úloh a životy v denní úloze nejsou.
 - app.ts je jeden velký řadič obrazovek.
