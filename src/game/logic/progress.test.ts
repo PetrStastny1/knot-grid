@@ -131,6 +131,16 @@ test('the daily streak grows on consecutive UTC days, resets after a gap and pay
   assert.equal(gap.progress.daily.best, 3);
 });
 
+test('an older daily date than the last claim pays nothing (clock set back, then restored)', () => {
+  let p = completeDaily(newProgress(), '2027-01-03', 3).progress;
+  const back = completeDaily(p, '2027-01-02', 3);
+  assert.equal(back.reward.counted, false);
+  assert.deepEqual(back.progress, p, 'the claim keeps its date, so restoring the clock cannot repeat days');
+  p = back.progress;
+  assert.equal(completeDaily(p, '2027-01-03', 3).reward.counted, false);
+  assert.equal(completeDaily(p, '2027-01-04', 3).reward.streak, 2);
+});
+
 test('hints are spent, bought for coins and never go negative', () => {
   let p = newProgress();
   for (let k = 0; k < START_HINTS; k++) p = spendHint(p) ?? assert.fail('hint available');

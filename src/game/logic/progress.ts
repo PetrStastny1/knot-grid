@@ -148,13 +148,15 @@ export interface DailyReward {
   coins: number;
   streak: number;
   relic: string | null;
-  /** False when today's treasure was already claimed. */
+  /** False when this date, or a later one, was already claimed. */
   counted: boolean;
 }
 
 export function completeDaily(p: Progress, utcDate: string, flames: Flames): { progress: Progress; reward: DailyReward } {
   const { last, streak, best, total } = p.daily;
-  if (last === utcDate) return { progress: p, reward: { coins: 0, streak, relic: null, counted: false } };
+  // An older date than the last claim only comes from a clock set back; claiming it would let the
+  // same days pay twice once the clock is restored.
+  if (last !== null && utcDate <= last) return { progress: p, reward: { coins: 0, streak, relic: null, counted: false } };
   const nextStreak = last !== null && daysBetween(last, utcDate) === 1 ? streak + 1 : 1;
   const coins = REWARD.daily + REWARD.dailyFlame * flames;
   const milestone = STREAK_RELICS.find((s) => s.days === nextStreak && !p.relics.includes(s.relic));
