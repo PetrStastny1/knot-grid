@@ -826,7 +826,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     }
     const key = e.key.toLowerCase();
     if (key === ' ' || key === 'enter' || key === 's') {
-      if (key === 'enter' && document.activeElement?.closest('.tool, .bar')) return;
+      const active = document.activeElement;
+      if (active instanceof HTMLButtonElement && !active.classList.contains('tile')) return;
       e.preventDefault();
       if (play.puzzle.zones[c] >= 0) onTile(c, false);
     } else if (key === 'x' || key === 'm') {
