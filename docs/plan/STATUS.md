@@ -4,7 +4,7 @@ Větev `release/v1` (sloučeno z `wp/core`), nic se nepushuje – vzdálený rep
 
 ## Hotovo
 - Pravidlo + generátor + řešič s prvky (zrcadlo, sloup, hranol, oltář), 132 úrovní (`npm run levels`), denní úloha (UTC seed), plameny, mince, relikvie (17), nápovědy, ukládání, CrazyGames adaptér (Basic/Full), lokální adaptér, zvuk, EN/CS, celé UI (domů, hra, komnaty, relikvie, nastavení, výhra, intro prvků, pravidla).
-- Testy: 27 unit, 24 e2e (desktop + telefon), lint, typecheck, build, CG build – vše zelené lokálně.
+- Testy: 37 unit, 30 e2e + 2 přeskočené (desktop + telefon), lint, typecheck, build, CG build – vše zelené lokálně.
 - CI workflow `.github/workflows/ci.yml` (neověřeno na GitHubu).
 - Kontroly: docs/reviews/v1-reviews.md (code review, QA, vizuální, kritik – manažerské průchody, ne nezávislé).
 - Náhled: `preview-dist/` (relativní cesty, `npm run build:preview`), CG build `dist/crazygames/`.
@@ -13,7 +13,7 @@ Větev `release/v1` (sloučeno z `wp/core`), nic se nepushuje – vzdálený rep
 - B2 hotovo: denní úloha zamčená do konce Předsíně, prvky a velikost podle postupu hráče, zásoby `src/content/daily.json`.
 - M1 hotovo: ≤ ⌊0,3·n⌋ prozrazených pečetí mimo 3 lekce (test nad každou úrovní i denní zásobou).
 - M2 hotovo: každá špatná pečeť stojí plamen (stín nebo odebrání), plameny do 0, zlatá jen čistě.
-- Výkon: 60 fps medián při 4× zpomaleném CPU (7×7, 1440×900 i 390×844), klid bez animací.
+- Výkon: 4× zpomalené CPU, 7×7: při hraní průměr 55 fps (1440×900) a 61 fps (390×844), v klidu 60 fps; dřív 20–30 fps.
 - Minory: texty, CS tvary, 360 px → 44 px, zóny, hudba.
 - B1 (obálky, video) a M3 (test s 5 lidmi, CG QA nástroj, Safari, Chromebook) zůstávají.
 
