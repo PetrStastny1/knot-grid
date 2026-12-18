@@ -3,7 +3,8 @@ import { expectNoErrors, saveWith, seedSave, solve, watchConsole } from './helpe
 
 test('home shows the daily treasure; it plays, pays and starts a streak', async ({ page }) => {
   const errors = watchConsole(page);
-  await seedSave(page, saveWith([0], { progress: { coins: 0, hints: 9, solved: {}, relics: [], daily: { last: null, streak: 0, best: 0, total: 0 } } }));
+  const seeded = saveWith([0]);
+  await seedSave(page, { ...seeded, progress: { ...seeded.progress, hints: 9 } });
   await page.goto('./');
   await expect(page.locator('.daily-card')).toContainText(/Treasure of the day/);
   await page.locator('[data-act=daily]').click();
@@ -16,6 +17,30 @@ test('home shows the daily treasure; it plays, pays and starts a streak', async 
   await page.locator('.solved-actions [data-act=home]').click();
   await expect(page.locator('.daily-card')).toContainText(/streak 1/);
   await expectNoErrors(errors);
+});
+
+test('a new player cannot open the daily treasure before the first chamber', async ({ page }) => {
+  const errors = watchConsole(page);
+  await seedSave(page, saveWith([]));
+  await page.goto('./');
+  const card = page.locator('.daily-card');
+  await expect(card).toHaveClass(/locked/);
+  await expect(card).toBeDisabled();
+  await expect(card).toContainText(/Opens after the Antechamber/);
+  await page.locator('[data-act=continue]').click();
+  await expect(page.locator('.screen.play')).toBeVisible();
+  await expectNoErrors(errors);
+});
+
+test('after the first chamber the treasure is a 6x6 with only numbers, no unseen elements', async ({ page }) => {
+  await seedSave(page, saveWith([0]));
+  await page.goto('./');
+  await page.locator('[data-act=daily]').click();
+  await expect(page.locator('.screen.play.is-daily')).toBeVisible();
+  await expect(page.locator('.tile')).toHaveCount(36);
+  await expect(page.locator('.tile.fixture')).toHaveCount(0);
+  await expect(page.locator('.tile.altar')).toHaveCount(0);
+  await expect(page.locator('.intro')).toHaveCount(0);
 });
 
 test('chambers, levels, relics and settings open and close', async ({ page }) => {

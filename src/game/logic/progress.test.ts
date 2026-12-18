@@ -6,6 +6,8 @@ import {
   REWARD,
   START_HINTS,
   flamesFor,
+  chargeSlips,
+  dailyUnlocked,
   buyHint,
   chamberUnlocked,
   completeDaily,
@@ -23,11 +25,60 @@ const solveChamber = (p = newProgress(), chamber = 0) => {
   return progress;
 };
 
-test('flames reward a clean solve: shadows and hints cost flames, never below one', () => {
+test('flames are a score: every slip costs one, down to none; a hint caps at two', () => {
   assert.equal(flamesFor(0, false), 3);
   assert.equal(flamesFor(1, false), 2);
-  assert.equal(flamesFor(5, false), 1);
+  assert.equal(flamesFor(2, false), 1);
+  assert.equal(flamesFor(3, false), 0);
+  assert.equal(flamesFor(9, false), 0, 'trial taps keep costing after two mistakes');
   assert.equal(flamesFor(0, true), 2);
+  assert.equal(flamesFor(2, true), 1);
+});
+
+test('a wrong seal costs one flame when it casts a shadow, and not again when taken back', () => {
+  const solution = [1, 8];
+  const s0 = { count: 0, charged: [] };
+  const placed = chargeSlips(solution, new Set([1]), new Set([1, 5]), true, s0);
+  assert.deepEqual(placed, { count: 1, charged: [5] });
+  const removed = chargeSlips(solution, new Set([1, 5]), new Set([1]), false, placed);
+  assert.deepEqual(removed, { count: 1, charged: [] });
+});
+
+test('a wrong seal the board does not expose still costs a flame when it leaves', () => {
+  const solution = [1, 8];
+  const quiet = chargeSlips(solution, new Set(), new Set([5]), false, { count: 0, charged: [] });
+  assert.equal(quiet.count, 0, 'no flame is lost while the mistake stays hidden');
+  assert.equal(chargeSlips(solution, new Set([5]), new Set(), false, quiet).count, 1);
+});
+
+test('placing and taking back the same wrong seal costs every time; correct seals never cost', () => {
+  const solution = [1, 8];
+  let s = { count: 0, charged: [] as number[] };
+  for (let k = 0; k < 4; k++) {
+    s = chargeSlips(solution, new Set(), new Set([5]), false, s);
+    s = chargeSlips(solution, new Set([5]), new Set(), false, s);
+  }
+  assert.equal(s.count, 4);
+  assert.equal(flamesFor(s.count, false), 0);
+  const right = chargeSlips(solution, new Set([1]), new Set(), false, { count: 0, charged: [] });
+  assert.equal(right.count, 0);
+});
+
+test('a clean solve with zero flames still counts, pays no flame coins and is not gold', () => {
+  const r = completeLevel(newProgress(), { chamber: 0, level: 0 }, 0);
+  assert.equal(r.reward.coins, REWARD.solve);
+  assert.equal(r.progress.solved['antechamber/0'], 0);
+  assert.ok(nextLevel(r.progress)!.level === 1);
+});
+
+test('the daily treasure opens after the first chamber, and stays open once played', () => {
+  const p = newProgress();
+  assert.ok(!dailyUnlocked(p));
+  let partial = p;
+  for (let level = 0; level < CHAMBERS[0].slots.length - 1; level++) partial = completeLevel(partial, { chamber: 0, level }, 3).progress;
+  assert.ok(!dailyUnlocked(partial), 'not before the chamber is complete');
+  assert.ok(dailyUnlocked(solveChamber()));
+  assert.ok(dailyUnlocked({ ...p, daily: { last: '2026-12-01', streak: 1, best: 1, total: 1 } }), 'older saves that played it keep it');
 });
 
 test('a first solve pays coins plus flames, a better replay pays the difference, a worse one nothing', () => {

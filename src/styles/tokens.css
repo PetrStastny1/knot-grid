@@ -20,14 +20,14 @@
   --beam-core: #fff4d6;
   --beam-glow: rgba(255, 176, 72, 0.75);
 
-  /* Zone stones: warm, desaturated, distinct in hue and lightness. */
+  /* Zone stones: warm, desaturated, distinct in hue and lightness. One green only (1); 5 is neutral ash. */
   --zone-0: #8a7356;
-  --zone-1: #4f6b5f;
+  --zone-1: #577a4c;
   --zone-2: #6a5876;
   --zone-3: #8d5f4c;
   --zone-4: #4d6079;
-  --zone-5: #7b7a4b;
-  --zone-6: #5d7d80;
+  --zone-5: #8c877c;
+  --zone-6: #4a7a8c;
   --zone-7: #8a6878;
   --dark-tile: #0f0c0a;
 

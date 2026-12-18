@@ -49,7 +49,8 @@ export interface Board {
   focusedCell(): number;
   ignite(): void;
   celebrate(): void;
-  flash(cell: number, kind: 'hint' | 'remove'): void;
+  /** 'slip' marks a wrong seal that just cost a flame. */
+  flash(cell: number, kind: 'hint' | 'remove' | 'slip'): void;
   teach(cell: number | null): void;
 }
 
@@ -290,7 +291,7 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
       drawBeams(view.seals);
     },
     layout(maxWidth, maxHeight) {
-      const cell = Math.max(24, Math.min(80, boardFitsCells(n, maxWidth, maxHeight)));
+      const cell = Math.max(24, Math.min(96, boardFitsCells(n, maxWidth, maxHeight)));
       root.style.setProperty('--cell', `${cell}px`);
       return cell;
     },
@@ -306,9 +307,9 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
     },
     flash(cell, kind) {
       const tile = tiles[cell];
-      tile.classList.remove('flash-hint', 'flash-remove');
+      tile.classList.remove('flash-hint', 'flash-remove', 'flash-slip');
       void tile.offsetWidth;
-      tile.classList.add(kind === 'hint' ? 'flash-hint' : 'flash-remove');
+      tile.classList.add(`flash-${kind}`);
     },
     teach(cell) {
       root.classList.toggle('teaching', cell !== null);

@@ -199,16 +199,22 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 @keyframes flash-hint { 0% { box-shadow: 0 0 0 0 rgba(255, 230, 160, 0.95); } 100% { box-shadow: 0 0 0 18px rgba(255, 230, 160, 0); } }
 .tile.flash-remove { animation: flash-remove 700ms ease-out; }
 @keyframes flash-remove { 0%, 40% { background: rgba(239, 122, 98, 0.65); } }
+.tile.flash-slip { animation: flash-remove 900ms ease-out; }
+.tile.flash-slip .medal { animation: shake 380ms ease; filter: sepia(1) hue-rotate(-30deg) saturate(2.2); transition: filter 900ms; }
 
-.beams { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; z-index: 4; }
+/* Normal compositing: a screen blend over the whole board cost half the frame rate on slow CPUs. */
+.beams { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 .beam { position: absolute; left: calc(var(--x) * var(--cell)); top: calc(var(--y) * var(--cell)); height: calc(var(--cell) * 0.13);
   width: calc(var(--len) * var(--cell)); transform-origin: 0 50%; transform: translateY(-50%) rotate(var(--a)); border-radius: 99px;
   background: linear-gradient(180deg, transparent 0%, var(--beam) 26%, var(--beam-core) 50%, var(--beam) 74%, transparent 100%);
   box-shadow: 0 0 calc(var(--cell) * 0.14) calc(var(--cell) * 0.03) var(--beam-glow), 0 0 calc(var(--cell) * 0.45) rgba(255, 150, 60, 0.28);
   transition: width 360ms var(--ease) var(--delay, 0ms), opacity 200ms; }
-.beam::after { content: ''; position: absolute; inset: 0; border-radius: 99px; opacity: 0.7; background: linear-gradient(90deg, transparent, rgba(255, 252, 240, 0.9) 50%, transparent) 0 0 / 18% 100% no-repeat;
-  animation: shimmer 2.6s linear infinite; mix-blend-mode: screen; }
-@keyframes shimmer { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+.beam { overflow: hidden; }
+/* The glint travels by transform, so it stays on the compositor instead of repainting the beam. */
+.beam::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 18%; border-radius: 99px; opacity: 0.7;
+  background: linear-gradient(90deg, transparent, rgba(255, 252, 240, 0.9) 50%, transparent);
+  animation: shimmer 2.6s linear infinite; }
+@keyframes shimmer { from { transform: translateX(-120%); } to { transform: translateX(660%); } }
 .beam.off { opacity: 0; }
 .board.ignited .beam { transition: width 340ms var(--ease) var(--delay, 0ms), opacity 200ms; }
 .board:not(.ignited) .beam { transition: none; }
@@ -252,6 +258,8 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .pips i.on { background: var(--gold); box-shadow: 0 0 7px rgba(255, 200, 120, 0.8); }
 .stage-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
 .stage { flex: none; display: grid; place-items: center; }
+/* Phones: the torch rim may run into the screen padding, so 7x7 keeps 44 px cells on a 360 px screen. */
+@media (max-width: 999px) and (orientation: portrait) { .play .stage { margin-inline: -14px; } }
 .descent.mini { display: flex; justify-content: center; gap: 6px; margin: 0; }
 .descent.mini i { width: 22px; height: 8px; border: 0; font-size: 0; background: rgba(232, 200, 140, 0.16); }
 .descent.mini i.done { background: rgba(232, 200, 140, 0.45); }
@@ -465,3 +473,8 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
   .play .descent.mini, .play .daily-note { grid-area: desc; justify-content: flex-start; }
   .play .rule-strip { display: none !important; }
 }
+
+/* Idle: after a few seconds without input the ambient loops hold still, so an idle board
+   costs no frames. Any input or screen change wakes them (app.ts). */
+.idle .screen *, .idle .screen *::before, .idle .screen *::after,
+.idle .temple, .idle .temple *, .idle .temple::before, .idle .temple::after { animation-play-state: paused !important; }

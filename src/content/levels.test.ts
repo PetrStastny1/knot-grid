@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CHAMBERS } from '../game/logic/campaign.ts';
-import { countPuzzleSolutions, evaluate, solveLogically } from '../game/logic/torchlight.ts';
+import { CHAMBERS, givenBudget } from '../game/logic/campaign.ts';
+import { countPuzzleSolutions, evaluate, givenSeals, solveLogically } from '../game/logic/torchlight.ts';
 import { campaign } from './levels.ts';
 
 test('the campaign has 120+ levels in the chamber order of the recipe', () => {
@@ -45,4 +45,14 @@ test('the first level is a small board with no numbers', () => {
   const first = campaign[0].levels[0];
   assert.equal(first.n, 4);
   assert.ok(first.torches.every((t) => t.reach === undefined));
+});
+
+test('after the three lessons, most seals need a deduction: darkness and numbers give away at most 30%', () => {
+  campaign.forEach((chamber, ci) =>
+    chamber.levels.forEach((p, i) => {
+      if (ci === 0 && i < 3) return;
+      const given = givenSeals(p).length;
+      assert.ok(given <= givenBudget(p.n), `${chamber.id} level ${i + 1} gives away ${given} of ${p.seals.length}`);
+    }),
+  );
 });

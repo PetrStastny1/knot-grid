@@ -5,6 +5,7 @@
 // pillar stops it, a prism splits it into the two side directions. An altar is a
 // floor tile that holds no seal and needs light from two beams. Some torches
 // show their reach: how many tiles they light.
+import type { Element } from './campaign.ts';
 import { type Cell, type Constraint, type Rng, atMostOne, countSolutions, exactCount, lit, logicSolve } from './engine.ts';
 
 export type Side = 'L' | 'R' | 'T' | 'B';
@@ -176,6 +177,62 @@ export function solveLogically(p: Puzzle, given?: Cell[]) {
   return logicSolve(p.n * p.n, constraintsFor(p), given);
 }
 
+/** The campaign elements a puzzle uses (reach numbers and fixtures). */
+export function elementsOf(p: Pick<Puzzle, 'torches' | 'fixtures' | 'altars'>): Element[] {
+  const out: Element[] = [];
+  if (p.torches.some((x) => x.reach !== undefined)) out.push('reach');
+  if (p.fixtures.some((f) => f.kind === '/' || f.kind === '\\')) out.push('mirror');
+  if (p.fixtures.some((f) => f.kind === 'pillar')) out.push('pillar');
+  if (p.fixtures.some((f) => f.kind === 'prism')) out.push('prism');
+  if (p.altars.length) out.push('altar');
+  return out;
+}
+
+/**
+ * One of the eight turns and mirror images of a puzzle (0 = unchanged). The rules do not
+ * care about orientation, so the transformed puzzle keeps its single solution.
+ */
+export function transformPuzzle(p: Puzzle, k: number): Puzzle {
+  const { n } = p;
+  const flip = k >= 4;
+  const turns = k % 4;
+  const point = (x: number, y: number): [number, number] => {
+    let [a, b] = flip ? [n - 1 - x, y] : [x, y];
+    for (let r = 0; r < turns; r++) [a, b] = [n - 1 - b, a];
+    return [a, b];
+  };
+  const dir = (dx: number, dy: number): [number, number] => {
+    let [a, b] = flip ? [-dx, dy] : [dx, dy];
+    for (let r = 0; r < turns; r++) [a, b] = [-b, a];
+    return [a, b];
+  };
+  const cell = (c: number) => {
+    const [x, y] = point(c % n, Math.floor(c / n));
+    return y * n + x;
+  };
+  const zones = Array.from<number>({ length: n * n });
+  p.zones.forEach((z, c) => (zones[cell(c)] = z));
+  // Every turn or flip swaps the two mirror diagonals once.
+  const swap = (turns + (flip ? 1 : 0)) % 2 === 1;
+  const fixtures = p.fixtures
+    .map((f) => ({ cell: cell(f.cell), kind: swap && f.kind === '/' ? '\\' : swap && f.kind === '\\' ? '/' : f.kind }) as Fixture)
+    .sort((a, b) => a.cell - b.cell);
+  const order: Side[] = ['T', 'R', 'B', 'L'];
+  const torches = p.torches
+    .map((t) => {
+      const [x0, y0] = entry(n, t.side, t.index);
+      const [x, y] = point(x0, y0);
+      const [dx, dy] = dir(...STEP[t.side]);
+      const side: Side = dx === 1 ? 'L' : dx === -1 ? 'R' : dy === 1 ? 'T' : 'B';
+      const moved: Torch = { side, index: side === 'L' || side === 'R' ? y : x };
+      if (t.reach !== undefined) moved.reach = t.reach;
+      return moved;
+    })
+    .sort((a, b) => order.indexOf(a.side) - order.indexOf(b.side) || a.index - b.index);
+  const sorted = (cells: number[]) => cells.map(cell).sort((a, b) => a - b);
+  return { n, zones, torches, fixtures, altars: sorted(p.altars), seals: sorted(p.seals), tier2: p.tier2 };
+}
+
 // ---------------------------------------------------------------------------
 // Board evaluation for play
 
@@ -241,6 +298,27 @@ export interface GenerateOptions {
   altars?: number;
   /** Allow torches with reach numbers. */
   reach?: boolean;
+  /**
+   * Most seals the opening board may give away: seals on tiles no torch reaches plus
+   * seals a reach number pins down directly. Unlimited when absent.
+   */
+  maxGiven?: number;
+}
+
+/**
+ * Seals the player gets without any deduction: tiles that are dark on the empty board
+ * (only a seal can be there) and the tile right after a numbered torch's lit run.
+ */
+export function givenSeals(p: Pick<Puzzle, 'n' | 'zones' | 'torches' | 'fixtures' | 'seals'>): number[] {
+  const solution = new Set(p.seals);
+  const reached = new Set(p.torches.flatMap((t) => lightTree(p.n, t, p.fixtures).map((node) => node.cell)));
+  const out = new Set(p.seals.filter((c) => !reached.has(c)));
+  for (const t of p.torches) {
+    if (t.reach === undefined) continue;
+    const cell = chainTiles(p.n, t, p.fixtures)[t.reach];
+    if (cell !== undefined && solution.has(cell)) out.add(cell);
+  }
+  return [...out].sort((a, b) => a - b);
 }
 
 function placeFixtures(n: number, kinds: FixtureKind[], rng: Rng): Fixture[] {
@@ -312,7 +390,7 @@ function growZones(n: number, seals: number[], fixed: Set<number>, rng: Rng): nu
 }
 
 export function generatePuzzle(o: GenerateOptions, rng: Rng): Puzzle | null {
-  const { n, target, mirrors = 0, pillars = 0, prisms = 0, altars: altarCount = 0, reach: allowReach = true } = o;
+  const { n, target, mirrors = 0, pillars = 0, prisms = 0, altars: altarCount = 0, reach: allowReach = true, maxGiven = Infinity } = o;
   const kinds: FixtureKind[] = [
     ...Array.from({ length: mirrors }, (): FixtureKind => (rng.int(2) ? '/' : '\\')),
     ...Array.from({ length: pillars }, (): FixtureKind => 'pillar'),
@@ -346,11 +424,15 @@ export function generatePuzzle(o: GenerateOptions, rng: Rng): Puzzle | null {
     return zones.every((z, c) => z < 0 || sealed(c) || light[c] >= (altars.includes(c) ? 2 : 1));
   };
   if (!allLit(torches)) return null;
-  // Every torch we remove adds darkness pressure, which is information.
+  // Every torch we remove adds darkness pressure, which is information. (A seal that no
+  // torch reaches at all is a free answer; maxGiven below keeps those few.)
   for (const t of rng.shuffle([...torches])) {
     const fewer = torches.filter((x) => x !== t);
     if (allLit(fewer)) torches = fewer;
   }
+  // Numbers only add free answers, so too many unreached seals already rule the layout out.
+  const reached = new Set(torches.flatMap((t) => lightTree(n, t, fixtures).map((node) => node.cell)));
+  if (seals.filter((c) => !reached.has(c)).length > maxGiven) return null;
   // A fixture means nothing to the player unless a remaining beam reaches it.
   if (fixtures.length) {
     const touched = new Set(torches.flatMap((t) => lightTree(n, t, fixtures).map((b) => b.cell)));
@@ -375,6 +457,8 @@ export function generatePuzzle(o: GenerateOptions, rng: Rng): Puzzle | null {
     const fewer = torches.map((t, k) => (k === i ? { side: t.side, index: t.index } : t));
     if (good(fewer)) torches = fewer;
   }
+  // Too many free answers (unreached seals plus numbers) leave too little to deduce.
+  if (givenSeals({ n, zones, torches, fixtures, seals }).length > maxGiven) return null;
   const order: Side[] = ['T', 'R', 'B', 'L'];
   torches.sort((a, b) => order.indexOf(a.side) - order.indexOf(b.side) || a.index - b.index);
   return { ...base, torches, seals, tier2: solve(torches).tier2Steps };

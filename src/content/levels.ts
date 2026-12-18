@@ -7,3 +7,8 @@ export interface ChamberLevels {
 }
 
 export const campaign = (data as { chambers: ChamberLevels[] }).chambers;
+
+import daily from './daily.json' with { type: 'json' };
+
+/** Pre-generated daily treasures, by pool id (see DAILY_POOLS). */
+export const dailyPools = (daily as { pools: Record<string, Puzzle[]> }).pools;

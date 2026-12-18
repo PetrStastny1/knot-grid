@@ -11,11 +11,16 @@ export interface BoardState {
   seals: number[];
   marks: number[];
   hinted: boolean;
+  /** Flames lost on this board (see chargeSlips). */
   shadows: number;
+  /** Wrong seals on the board that were already paid for. */
+  charged: number[];
 }
 
 export interface Settings {
   sound: boolean;
+  /** Quiet temple music under the sounds. */
+  music: boolean;
   /** null = follow the portal or browser language. */
   language: 'en' | 'cs' | null;
   reducedMotion: boolean;
@@ -32,7 +37,7 @@ export interface SaveData {
 }
 
 export function newSave(): SaveData {
-  return { v: SAVE_VERSION, progress: newProgress(), boards: {}, settings: { sound: true, language: null, reducedMotion: false }, onboarded: false };
+  return { v: SAVE_VERSION, progress: newProgress(), boards: {}, settings: { sound: true, music: true, language: null, reducedMotion: false }, onboarded: false };
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -44,7 +49,7 @@ function parseProgress(v: unknown): Progress | null {
   if (!isObject(v) || !isObject(v.daily) || !isObject(v.solved) || !Array.isArray(v.relics)) return null;
   const { daily } = v;
   if (!isCount(v.coins) || !isCount(v.hints)) return null;
-  if (!Object.values(v.solved).every((f) => f === 1 || f === 2 || f === 3)) return null;
+  if (!Object.values(v.solved).every((f) => f === 0 || f === 1 || f === 2 || f === 3)) return null;
   if (!v.relics.every((r) => typeof r === 'string')) return null;
   if (!(daily.last === null || isDate(daily.last)) || !isCount(daily.streak) || !isCount(daily.best) || !isCount(daily.total)) return null;
   return {
@@ -61,7 +66,7 @@ function parseBoards(v: unknown): Record<string, BoardState> {
   const out: Record<string, BoardState> = {};
   for (const [key, b] of Object.entries(v))
     if (isObject(b) && isCellList(b.seals) && isCellList(b.marks) && typeof b.hinted === 'boolean' && isCount(b.shadows))
-      out[key] = { seals: b.seals, marks: b.marks, hinted: b.hinted, shadows: b.shadows };
+      out[key] = { seals: b.seals, marks: b.marks, hinted: b.hinted, shadows: b.shadows, charged: isCellList(b.charged) ? b.charged.filter((c) => (b.seals as number[]).includes(c)) : [] };
   return out;
 }
 
@@ -70,6 +75,7 @@ function parseSettings(v: unknown): Settings {
   if (!isObject(v)) return d;
   return {
     sound: typeof v.sound === 'boolean' ? v.sound : d.sound,
+    music: typeof v.music === 'boolean' ? v.music : d.music,
     language: v.language === 'en' || v.language === 'cs' ? v.language : null,
     reducedMotion: typeof v.reducedMotion === 'boolean' ? v.reducedMotion : d.reducedMotion,
   };

@@ -1,7 +1,8 @@
 import cs from './cs.json';
 import en from './en.json';
+import { type Language, format } from './format.ts';
 
-export type Language = 'en' | 'cs';
+export type { Language };
 type Dictionary = typeof en;
 export type TextKey = { [K in keyof Dictionary]: Dictionary[K] extends string ? K : never }[keyof Dictionary];
 
@@ -22,7 +23,7 @@ export function setLanguage(language: Language): void {
 export const language = () => current;
 
 export function t(key: TextKey, vars: Record<string, string | number> = {}): string {
-  return dictionaries[current][key].replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? ''));
+  return format(current, dictionaries[current][key], vars);
 }
 
 export const relicName = (id: string) => (dictionaries[current].relicNames as Record<string, string>)[id] ?? id;

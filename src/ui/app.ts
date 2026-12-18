@@ -1,18 +1,20 @@
 // Screens and flow: home, play (campaign and daily), chambers, relics, settings.
 import { CHAMBERS, type Element, STREAK_RELICS } from '../game/logic/campaign.ts';
-import { dailyPuzzle, msUntilNextUtcDay, utcDateOf } from '../game/logic/daily.ts';
+import { dailyPuzzle, dailyVariant, msUntilNextUtcDay, utcDateOf } from '../game/logic/daily.ts';
 import { nextHint } from '../game/logic/hint.ts';
 import {
   HINT_PRICE,
   REWARD,
   VAULT_AFTER,
   buyHint,
+  chargeSlips,
   chamberComplete,
   chamberGoldCount,
   chamberSolvedCount,
   chamberUnlocked,
   completeDaily,
   completeLevel,
+  dailyUnlocked,
   flamesFor,
   type Flames,
   currentStreak,
@@ -24,20 +26,22 @@ import {
   spendHint,
   type LevelRef,
   type Progress,
+  type Slips,
 } from '../game/logic/progress.ts';
-import { type Puzzle, evaluate } from '../game/logic/torchlight.ts';
+import { type Puzzle, elementsOf, evaluate } from '../game/logic/torchlight.ts';
 import type { Audio } from '../game/feedback/audio.ts';
 import type { SaveData, SaveHandle } from '../game/storage/save.ts';
-import { campaign } from '../content/levels.ts';
+import { campaign, dailyPools } from '../content/levels.ts';
 import { chamberName, detectLanguage, relicName, setLanguage, t } from '../i18n/index.ts';
 import type { PlatformAdapter } from '../platform/types.ts';
 import { type Board, RIM, createBoard } from './board.ts';
 import { icon } from './icons.ts';
 
 const ALL_RELICS = [...CHAMBERS.map((c) => c.relic), ...STREAK_RELICS.map((s) => s.relic)];
+const IDLE_MS = 5000;
 const DESKTOP_QUERY = '(min-width: 1000px) and (min-height: 560px)';
 
-type Mode = { kind: 'level'; ref: LevelRef } | { kind: 'daily'; date: string };
+type Mode = { kind: 'level'; ref: LevelRef } | { kind: 'daily'; date: string; known: Element[] };
 
 interface Play {
   mode: Mode;
@@ -47,7 +51,7 @@ interface Play {
   marks: Set<number>;
   history: { seals: number[]; marks: number[] }[];
   hinted: boolean;
-  shadows: number;
+  slips: Slips;
   startedAt: number;
   tool: 'seal' | 'mark';
   done: boolean;
@@ -79,6 +83,17 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   layer.className = 'layer';
   root.append(screen, layer);
 
+  // Ambient loops (torch flicker, beam glint, embers) hold still after a short idle,
+  // so a board nobody touches does not keep repainting. See .idle in app.css.
+  let idleTimer = 0;
+  const wake = () => {
+    document.documentElement.classList.remove('idle');
+    window.clearTimeout(idleTimer);
+    idleTimer = window.setTimeout(() => document.documentElement.classList.add('idle'), IDLE_MS);
+  };
+  for (const type of ['pointerdown', 'keydown', 'wheel']) window.addEventListener(type, wake, { capture: true, passive: true });
+  wake();
+
   const data = () => save.get();
   const progress = () => data().progress;
   const update = (patch: Partial<SaveData>) => save.set({ ...data(), ...patch });
@@ -91,6 +106,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     setLanguage(s.language ?? detectLanguage(platform.locale(), navigator.languages));
     document.documentElement.classList.toggle('reduce-motion', reducedMotion());
     audio.setEnabled(s.sound && !platform.portalMuted() && !adPlaying);
+    audio.setMusic(s.music);
     document.title = t('title');
   }
   let adPlaying = false;
@@ -102,10 +118,20 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   const dailyCache = new Map<string, Puzzle>();
   function puzzleOf(mode: Mode): Puzzle {
     if (mode.kind === 'level') return campaign[mode.ref.chamber].levels[mode.ref.level];
-    if (!dailyCache.has(mode.date)) dailyCache.set(mode.date, dailyPuzzle(mode.date));
-    return dailyCache.get(mode.date)!;
+    const key = boardKey(mode);
+    if (!dailyCache.has(key)) dailyCache.set(key, dailyPuzzle(mode.date, mode.known, dailyPools));
+    return dailyCache.get(key)!;
   }
-  const boardKey = (mode: Mode) => (mode.kind === 'daily' ? `daily/${mode.date}` : levelKey(mode.ref));
+  const boardKey = (mode: Mode) => (mode.kind === 'daily' ? `daily/${mode.date}/${dailyVariant(mode.known)}` : levelKey(mode.ref));
+
+  /** Elements the player has met: everything in the levels they solved. */
+  function knownElements(): Element[] {
+    const solved = progress().solved;
+    const known = new Set<Element>();
+    campaign.forEach((c, chamber) => c.levels.forEach((q, level) => levelKey({ chamber, level }) in solved && elementsOf(q).forEach((e) => known.add(e))));
+    return [...known];
+  }
+  const todaysDaily = (): Mode => ({ kind: 'daily', date: utcDateOf(now()), known: knownElements() });
 
   function coinChip() {
     return `<span class="chip coins" data-coins>${icon('coins')}<b>${progress().coins}</b></span>`;
@@ -127,10 +153,12 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   function showHome() {
     leavePlay();
     closeLayer();
+    wake();
     const p = progress();
     const next = nextLevel(p);
     const today = utcDateOf(now());
     const dailyDone = p.daily.last === today;
+    const dailyOpen = dailyUnlocked(p);
     const streak = currentStreak(p, today);
     const found = p.relics.length;
     screen.className = 'screen home';
@@ -156,13 +184,20 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
           ${icon('play')}<span>${next ? t('continue') : t('chambers')}</span>
           ${next ? `<small>· ${esc(chamberName(CHAMBERS[next.chamber].id))} ${next.level + 1}/${levelCount(next.chamber)}</small>` : ''}
         </button>
-        <button class="daily-card ${dailyDone ? 'done' : 'fresh'}" data-act="daily">
+        ${
+          dailyOpen
+            ? `<button class="daily-card ${dailyDone ? 'done' : 'fresh'}" data-act="daily">
           <span class="medal-ico">${icon(dailyDone ? 'check' : 'diamond')}</span>
           <span class="txt"><strong>${t('daily')}</strong>
             <span data-countdown="${dailyDone ? 'solved' : 'ready'}">${dailyDone ? t('dailySolved', { time: formatCountdown(msUntilNextUtcDay(now())) }) : t('dailyReady')}${streak ? ` · ${t('streak', { n: streak })}` : ''}</span>
           </span>
           ${icon('chevron-right', 'ic go')}
-        </button>
+        </button>`
+            : `<button class="daily-card locked" data-act="daily" disabled>
+          <span class="medal-ico">${icon('lock')}</span>
+          <span class="txt"><strong>${t('daily')}</strong><span>${t('dailyLocked', { chamber: chamberName(CHAMBERS[0].id) })}</span></span>
+        </button>`
+        }
         <div class="row2">
           <button class="btn-ghost" data-act="chambers">${icon('map')}${t('chambers')}</button>
           <button class="btn-ghost" data-act="relics">${icon('amphora')}${t('relics')}</button>
@@ -182,8 +217,9 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       else showChambers();
     });
     screen.querySelector('[data-act=daily]')!.addEventListener('click', () => {
+      if (!dailyUnlocked(progress())) return;
       audio.play('tap');
-      startPlay({ kind: 'daily', date: utcDateOf(now()) });
+      startPlay(todaysDaily());
     });
     screen.querySelector('[data-act=chambers]')!.addEventListener('click', () => (audio.play('tap'), showChambers()));
     screen.querySelector('[data-act=relics]')!.addEventListener('click', () => (audio.play('tap'), showRelics()));
@@ -311,6 +347,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     layer.innerHTML = `<div class="sheet small" role="dialog" aria-modal="true" aria-label="${t('settings')}">
       <header class="sheet-head"><h2>${t('settings')}</h2><button class="round" data-act="close" aria-label="${t('close')}">${icon('x')}</button></header>
       ${toggle('sound', s.sound, t('sound'))}
+      ${toggle('music', s.music, t('music'))}
       ${toggle('reducedMotion', s.reducedMotion, t('reducedMotion'))}
       <div class="seg" role="radiogroup" aria-label="${t('language')}">
         <span>${t('language')}</span>
@@ -329,7 +366,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     layer.querySelector('[data-act=close]')!.addEventListener('click', close);
     layer.querySelectorAll<HTMLButtonElement>('[data-set]').forEach((b) =>
       b.addEventListener('click', () => {
-        const key = b.dataset.set as 'sound' | 'reducedMotion';
+        const key = b.dataset.set as 'sound' | 'music' | 'reducedMotion';
         update({ settings: { ...data().settings, [key]: !data().settings[key] } });
         applySettings();
         b.setAttribute('aria-checked', String(data().settings[key]));
@@ -366,6 +403,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   function startPlay(mode: Mode) {
     leavePlay();
     closeLayer();
+    wake();
     const puzzle = puzzleOf(mode);
     const saved = data().boards[boardKey(mode)];
     const board = createBoard(puzzle, (cell, alt) => onTile(cell, alt));
@@ -377,7 +415,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       marks: new Set(saved?.marks.filter((c) => puzzle.zones[c] >= 0) ?? []),
       history: [],
       hinted: saved?.hinted ?? false,
-      shadows: saved?.shadows ?? 0,
+      slips: { count: saved?.shadows ?? 0, charged: saved?.charged ?? [] },
       startedAt: 0,
       tool: 'seal',
       done: false,
@@ -387,6 +425,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     const chamber = mode.kind === 'level' ? CHAMBERS[mode.ref.chamber] : null;
     const title = isDaily ? t('daily') : esc(chamberName(chamber!.id));
     const sub = mode.kind === 'level' ? t('levelOf', { n: mode.ref.level + 1, total: levelCount(mode.ref.chamber) }) : mode.date;
+    const extras = elementsOf(puzzle);
     const ruleText = [t('rule'), ...elementsOf(puzzle).map((e) => t(ELEMENT_TEXT[e]))].join(' ');
     const p = progress();
     screen.className = `screen play ${isDaily ? 'is-daily' : ''}`;
@@ -415,7 +454,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
           <div class="stage" data-stage></div>
           ${mode.kind === 'level' ? `<div class="descent mini" aria-hidden="true">${descent(mode.ref)}</div>` : `<p class="daily-note">${icon('flame')}${currentStreak(p, mode.date) ? t('streak', { n: currentStreak(p, mode.date) }) : t('streakStart')}</p>`}
         </div>
-        <button class="rule-strip" data-act="rules"><span class="rule-art">${ruleArt()}</span><p>${esc(t('ruleShort'))}</p>${elementsOf(puzzle).length ? `<span class="more">+${elementsOf(puzzle).length}</span>` : ''}</button>
+        <button class="rule-strip" data-act="rules"><span class="rule-art">${ruleArt()}</span><p>${esc(t('ruleShort'))}</p>${extras.length ? `<span class="more">${esc(t('moreRules', { n: extras.length }))}</span>` : ''}</button>
         <div class="tools" data-tools-phone></div>
       </section>
       <aside class="side side-right">
@@ -449,7 +488,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     stageObserver.disconnect();
     stageObserver.observe(screen.querySelector('.stage-wrap')!);
     refreshPlay();
-    const fresh = newElement(mode, puzzle);
+    const known = new Set(knownElements());
+    const fresh = elementsOf(puzzle).find((e) => !known.has(e));
     if (fresh && !saved) showIntro(fresh);
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
@@ -511,7 +551,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     }
     const others = [...wrap.children].filter((el) => el !== stage) as HTMLElement[];
     const used = others.reduce((h, el) => h + el.offsetHeight, 0) + 14 * others.length;
-    play.board.layout(wrap.clientWidth, wrap.clientHeight - used);
+    // The stage may bleed into the screen padding on phones (see .play .stage in app.css).
+    play.board.layout(Math.max(wrap.clientWidth, stage.clientWidth), wrap.clientHeight - used);
   }
 
   /** Levels 1-3 point at the next dark tile that takes a seal, until the player has the idea. */
@@ -533,7 +574,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     screen.querySelectorAll<HTMLElement>('[data-hints]').forEach((b) => (b.textContent = String(progress().hints)));
     const flames = screen.querySelector<HTMLElement>('[data-flames]');
     if (flames) {
-      const f = flamesFor(play.shadows, play.hinted);
+      const f = flamesFor(play.slips.count, play.hinted);
       flames.innerHTML = flameRow(f);
       flames.setAttribute('aria-label', t('flamesLeft', { n: f }));
     }
@@ -545,7 +586,9 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
 
   function persistBoard() {
     if (!play) return;
-    update({ boards: { ...data().boards, [boardKey(play.mode)]: { seals: [...play.seals], marks: [...play.marks], hinted: play.hinted, shadows: play.shadows } } });
+    update({
+      boards: { ...data().boards, [boardKey(play.mode)]: { seals: [...play.seals], marks: [...play.marks], hinted: play.hinted, shadows: play.slips.count, charged: play.slips.charged } },
+    });
   }
 
   function pushHistory() {
@@ -565,6 +608,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     beginGameplay();
     pushHistory();
     const before = faults(evaluate(play.puzzle, play.seals));
+    const sealsBefore = new Set(play.seals);
     const markMode = alt || play.tool === 'mark';
     let placed = false;
     if (markMode) {
@@ -583,30 +627,44 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       placed = true;
     }
     const ev = refreshPlay(placed ? cell : undefined);
-    if (placed && ev) {
-      const shadow = faults(ev) > before;
+    const shadow = !!ev && faults(ev) > before;
+    if (placed) {
       audio.play(shadow ? 'clash' : 'seal');
-      if (shadow) {
-        play.shadows++;
-        refreshPlay();
-        const chip = screen.querySelector<HTMLElement>('[data-flames]');
-        chip?.classList.remove('lost');
-        void chip?.offsetWidth;
-        chip?.classList.add('lost');
-      } else navigator.vibrate?.(12);
+      if (!shadow) navigator.vibrate?.(12);
     }
+    settleSlips(sealsBefore, shadow);
     persistBoard();
     if (ev?.solved) solved();
+  }
+
+  /** Charges the flames for wrong seals after a move, and shows which seal cost them. */
+  function settleSlips(before: ReadonlySet<number>, faultsRose: boolean) {
+    if (!play) return;
+    const was = play.slips;
+    play.slips = chargeSlips(play.puzzle.seals, before, play.seals, faultsRose, was);
+    if (play.slips.count === was.count) return;
+    refreshPlay();
+    const right = new Set(play.puzzle.seals);
+    const takenBack = [...before].filter((c) => !play!.seals.has(c) && !right.has(c) && !was.charged.includes(c));
+    const exposed = play.slips.charged.filter((c) => !was.charged.includes(c));
+    for (const c of [...takenBack, ...exposed]) play.board.flash(c, 'slip');
+    const chip = screen.querySelector<HTMLElement>('[data-flames]');
+    chip?.classList.remove('lost');
+    void chip?.offsetWidth;
+    chip?.classList.add('lost');
   }
 
   function undo() {
     if (!play || play.done) return;
     const last = play.history.pop();
     if (!last) return;
+    const before = faults(evaluate(play.puzzle, play.seals));
+    const sealsBefore = new Set(play.seals);
     play.seals = new Set(last.seals);
     play.marks = new Set(last.marks);
     audio.play('unseal');
-    refreshPlay();
+    const ev = refreshPlay();
+    settleSlips(sealsBefore, !!ev && faults(ev) > before);
     persistBoard();
   }
 
@@ -620,6 +678,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     setProgress(spent);
     pushHistory();
     play.hinted = true;
+    const sealsBefore = new Set(play.seals);
     if (h.kind === 'remove') play.seals.delete(h.cell);
     else {
       play.marks.delete(h.cell);
@@ -628,6 +687,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     audio.play('hint');
     const ev = refreshPlay(h.kind === 'place' ? h.cell : undefined);
     play.board.flash(h.cell, h.kind === 'place' ? 'hint' : 'remove');
+    settleSlips(sealsBefore, false);
     persistBoard();
     if (ev?.solved) solved();
   }
@@ -691,23 +751,23 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     refreshPlay();
     const delay = reducedMotion() ? 150 : 1100;
     if (current.mode.kind === 'daily') {
-      const flames = flamesFor(current.shadows, current.hinted);
+      const flames = flamesFor(current.slips.count, current.hinted);
       const { progress: p, reward } = completeDaily(progress(), current.mode.date, flames);
       setProgress(p);
       if (flames === 3 && reward.counted) platform.happytime();
       const seconds = Math.round((now() - (current.startedAt || now())) / 1000);
-      window.setTimeout(() => showSolved({ coins: reward.coins, flames, relic: reward.relic, hints: 0, daily: reward.streak, seconds }), delay);
+      window.setTimeout(() => showSolved({ coins: reward.coins, flames, slips: current.slips.count, relic: reward.relic, hints: 0, daily: reward.streak, seconds }), delay);
       return;
     }
     const ref = current.mode.ref;
-    const flames = flamesFor(current.shadows, current.hinted);
+    const flames = flamesFor(current.slips.count, current.hinted);
     const { progress: p, reward } = completeLevel(progress(), ref, flames);
     setProgress(p);
     if (reward.relic) platform.happytime();
-    window.setTimeout(() => showSolved({ coins: reward.coins, flames, relic: reward.relic, hints: reward.hints, daily: null, ref }), delay);
+    window.setTimeout(() => showSolved({ coins: reward.coins, flames, slips: current.slips.count, relic: reward.relic, hints: reward.hints, daily: null, ref }), delay);
   }
 
-  function showSolved(r: { coins: number; flames: Flames; relic: string | null; hints: number; daily: number | null; ref?: LevelRef; seconds?: number }) {
+  function showSolved(r: { coins: number; flames: Flames; slips: number; relic: string | null; hints: number; daily: number | null; ref?: LevelRef; seconds?: number }) {
     if (!play) return;
     const ref = r.ref;
     const chamberDone = ref !== undefined && r.relic !== null;
@@ -722,7 +782,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       <div class="sheet solved center" role="dialog" aria-modal="true">
         ${relicBlock}
         <div class="flames-big" aria-label="${t('flamesLeft', { n: r.flames })}">${flameRow(r.flames)}</div>
-        <p class="edition ${r.flames === 3 ? 'gold' : ''}">${r.flames === 3 ? t('goldEdition') : r.flames === 2 ? t('flames2') : t('flames1')}</p>
+        <p class="edition ${r.flames === 3 ? 'gold' : ''}">${editionText(r.flames, r.slips)}</p>
         ${r.coins ? `<p class="reward" data-reward>${icon('coins')}<b>${t('coinsPlus', { n: r.coins })}</b></p>` : ''}
         ${r.daily !== null ? `<p class="streak-line">${icon('flame')}${t('streakDays', { n: r.daily })} · ${t('comeBack', { time: formatCountdown(msUntilNextUtcDay(now())) })}</p>
           <button class="btn-ghost slim" data-act="copy">${icon('copy')}<span>${t('copyResult')}</span></button>` : dailyStrip()}
@@ -751,7 +811,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     });
     layer.querySelector('[data-act=chambers]')?.addEventListener('click', showChambers);
     layer.querySelector('[data-act=home]')?.addEventListener('click', showHome);
-    layer.querySelector('[data-act=daily]')?.addEventListener('click', () => startPlay({ kind: 'daily', date: utcDateOf(now()) }));
+    layer.querySelector('[data-act=daily]')?.addEventListener('click', () => startPlay(todaysDaily()));
     const copy = layer.querySelector<HTMLButtonElement>('[data-act=copy]');
     copy?.addEventListener('click', async () => {
       const mm = Math.floor((r.seconds ?? 0) / 60);
@@ -772,6 +832,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     const today = utcDateOf(now());
     const done = progress().daily.last === today;
     const streak = currentStreak(progress(), today);
+    if (!dailyUnlocked(progress()))
+      return `<p class="daily-mini locked">${icon('lock')}<span>${t('daily')} · ${t('dailyLocked', { chamber: chamberName(CHAMBERS[0].id) })}</span></p>`;
     return `<button class="daily-mini ${done ? 'done' : ''}" data-act="${done ? 'none' : 'daily'}" ${done ? 'disabled' : ''}>
       <span class="medal-ico sm">${icon(done ? 'check' : 'diamond')}</span>
       <span>${t('daily')} · ${done ? t('dailySolved', { time: formatCountdown(msUntilNextUtcDay(now())) }) : t('dailyReady')}${streak ? ` · ${t('streak', { n: streak })}` : ''}</span></button>`;
@@ -898,8 +960,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   });
 
   // Unfinished boards of past daily treasures can never be finished; drop them.
-  const today = `daily/${utcDateOf(now())}`;
-  const boards = Object.fromEntries(Object.entries(data().boards).filter(([key]) => !key.startsWith('daily/') || key === today));
+  const today = `daily/${utcDateOf(now())}/`;
+  const boards = Object.fromEntries(Object.entries(data().boards).filter(([key]) => !key.startsWith('daily/') || key.startsWith(today)));
   if (Object.keys(boards).length !== Object.keys(data().boards).length) update({ boards });
 
   applySettings();
@@ -911,25 +973,11 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
 const ELEMENT_TEXT = { reach: 'ruleReach', mirror: 'ruleMirror', pillar: 'rulePillar', prism: 'rulePrism', altar: 'ruleAltar' } as const;
 const ELEMENT_NAME = { reach: 'elReach', mirror: 'elMirror', pillar: 'elPillar', prism: 'elPrism', altar: 'elAltar' } as const;
 
-function elementsOf(p: Puzzle): Element[] {
-  const out: Element[] = [];
-  if (p.torches.some((x) => x.reach !== undefined)) out.push('reach');
-  if (p.fixtures.some((f) => f.kind === '/' || f.kind === '\\')) out.push('mirror');
-  if (p.fixtures.some((f) => f.kind === 'pillar')) out.push('pillar');
-  if (p.fixtures.some((f) => f.kind === 'prism')) out.push('prism');
-  if (p.altars.length) out.push('altar');
-  return out;
-}
-
-/** The element this campaign level shows for the very first time, if any. */
-function newElement(mode: Mode, p: Puzzle): Element | null {
-  if (mode.kind !== 'level') return null;
-  const earlier = new Set<Element>();
-  for (let c = 0; c <= mode.ref.chamber; c++)
-    campaign[c].levels.forEach((q, l) => {
-      if (c < mode.ref.chamber || l < mode.ref.level) elementsOf(q).forEach((e) => earlier.add(e));
-    });
-  return elementsOf(p).find((e) => !earlier.has(e)) ?? null;
+/** The result line: gold, or what the flames went on. */
+function editionText(flames: Flames, slips: number): string {
+  if (flames === 3) return t('goldEdition');
+  if (slips === 0) return t('flamesHint');
+  return t('flamesSlips', { n: flames, slips });
 }
 
 /** Visible faults: clashing seals, torches starved below their number, dark tiles that can no longer be sealed. */

@@ -75,6 +75,12 @@ export const CHAMBERS: Chamber[] = [
   },
 ];
 
+/**
+ * Most seals a level may give away for free (darkness on the empty board or a reach
+ * number), so most seals need a deduction. The first three lessons are exempt.
+ */
+export const givenBudget = (n: number) => Math.floor(n * 0.3);
+
 /** Streak relics of the daily treasure. */
 export const STREAK_RELICS: { days: number; relic: string }[] = [
   { days: 3, relic: 'sparkles' },
