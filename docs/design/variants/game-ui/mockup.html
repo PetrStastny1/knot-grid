@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Lightlock game UI mockup</title>
+<link rel="stylesheet" href="../../../../src/styles/tokens.css">
+<style>
+body{margin:0;background:#050403;font-family:var(--font);color:var(--text);display:flex;gap:24px;padding:24px}
+.ph{width:390px;height:844px;position:relative;overflow:hidden;border-radius:28px;background:radial-gradient(90% 60% at 50% 42%,rgba(255,170,80,.14),transparent 60%),radial-gradient(130% 90% at 50% 40%,#2b2219,#17120e 48%,var(--bg));padding:18px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center}
+.cap{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-size:12px;color:var(--text-3)}
+.top{width:100%;display:flex;justify-content:space-between;align-items:center}
+.pill{height:38px;padding:0 14px;border-radius:19px;display:inline-flex;align-items:center;gap:6px;font-weight:800;background:linear-gradient(#3a3026,#1f1914);box-shadow:inset 0 1px 0 rgba(255,230,180,.25),0 3px 0 #0b0806;border:1px solid rgba(232,200,140,.3)}
+.cn{width:20px;height:20px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff0c2,#d9a856 50%,#8a5d22)}
+.sq{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:linear-gradient(#3a3026,#1f1914);box-shadow:inset 0 1px 0 rgba(255,230,180,.25),0 4px 0 #0b0806;border:1px solid rgba(232,200,140,.3)}
+h1{font-family:var(--display);font-size:54px;letter-spacing:.07em;margin:40px 0 0;background:linear-gradient(#fff0c8,#e5b865 50%,#9b6a2f);-webkit-background-clip:text;color:transparent}
+.play{margin:60px 0 0;width:180px;height:180px;border-radius:50%;display:grid;place-items:center;font-size:30px;font-weight:900;color:var(--gold-ink);letter-spacing:.06em;
+background:radial-gradient(circle at 40% 30%,#fff2cc,#e5b865 45%,#a8742f);box-shadow:0 0 0 8px #2a2018,0 0 0 10px rgba(232,200,140,.4),0 10px 0 6px #120d09,0 0 60px rgba(255,180,80,.55)}
+.play small{display:block;font-size:13px;font-weight:700;opacity:.7;letter-spacing:0;text-align:center}
+.row{display:flex;gap:14px;margin-top:auto;margin-bottom:34px}
+.big{width:100px;height:92px;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:28px;background:linear-gradient(#3e3329,#211a14);box-shadow:inset 0 2px 0 rgba(255,230,180,.25),0 6px 0 #0b0806,0 10px 18px rgba(0,0,0,.5);border:1px solid rgba(232,200,140,.35)}
+.big span{font-size:12px;font-weight:800;color:var(--text-2)}
+.map{position:relative;width:100%;flex:1;margin-top:10px}
+.node{position:absolute;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;font-size:26px;background:radial-gradient(circle at 40% 30%,#fff2cc,#d9a856 50%,#8a5d22);box-shadow:0 0 0 5px #241c15,0 6px 0 5px #0b0806,0 0 30px rgba(255,180,80,.5)}
+.node.lock{background:radial-gradient(circle at 40% 30%,#4a4036,#221b15);box-shadow:0 0 0 5px #241c15,0 6px 0 5px #0b0806;color:#7a6c5c}
+.node.now{animation:g 2s infinite}@keyframes g{50%{box-shadow:0 0 0 5px #241c15,0 6px 0 5px #0b0806,0 0 50px rgba(255,200,110,.9)}}
+.node b{position:absolute;bottom:-26px;font-size:12px;white-space:nowrap;color:var(--text-2)}
+svg.path{position:absolute;inset:0}
+.board{margin-top:36px;width:330px;height:330px;border-radius:14px;display:grid;grid-template-columns:repeat(5,1fr);gap:0;overflow:hidden;box-shadow:0 0 0 6px #1a1510,0 0 0 7px rgba(232,200,140,.2)}
+.board i{background:#7a6a50}.board i.l{background:#c9a56a;box-shadow:inset 0 0 18px rgba(255,230,160,.6)}.board i.s{background:radial-gradient(circle,#fff0c2 0 22%,#e2b866 23% 40%,#8a5d22 41% 45%,#c9a56a 46%)}
+.tools{display:flex;gap:12px;margin-top:auto;margin-bottom:30px}
+.tl{width:74px;height:74px;border-radius:22px;display:grid;place-items:center;font-size:30px;background:linear-gradient(#3e3329,#211a14);box-shadow:inset 0 2px 0 rgba(255,230,180,.25),0 6px 0 #0b0806;border:1px solid rgba(232,200,140,.35)}
+.tl.on{background:linear-gradient(#f6d898,#c08a3e);color:var(--gold-ink);box-shadow:inset 0 2px 0 #fff4d6,0 6px 0 #6b4718}
+.rays{position:absolute;top:120px;left:50%;width:520px;height:520px;translate:-50% 0;background:repeating-conic-gradient(rgba(255,210,130,.18) 0 8deg,transparent 8deg 20deg);-webkit-mask:radial-gradient(closest-side,#000,transparent)}
+.medal{position:relative;margin-top:200px;width:150px;height:150px;border-radius:50%;display:grid;place-items:center;font-size:60px;background:radial-gradient(circle at 40% 30%,#fff2cc,#e5b865 45%,#a8742f);box-shadow:0 0 80px rgba(255,190,90,.8)}
+.fl{font-size:54px;margin-top:22px;filter:drop-shadow(0 0 10px rgba(255,150,60,.9))}
+.next{margin-top:30px;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;font-size:46px;color:var(--gold-ink);background:radial-gradient(circle at 40% 30%,#fff2cc,#d9a856 50%,#a8742f);box-shadow:0 8px 0 #6b4718,0 0 40px rgba(255,180,80,.5)}
+</style></head><body>
+<div class="ph"><div class="top"><span class="pill"><i class="cn"></i>240</span><span class="sq">⚙</span></div><h1>LIGHTLOCK</h1>
+<div class="play">▶<small>Hall of Mirrors 5</small></div>
+<div class="row"><div class="big">◆<span>Daily</span></div><div class="big">🗺<span>Map</span></div><div class="big">⚱<span>Relics</span></div></div><p class="cap">Home: one big PLAY medallion, three chunky tiles</p></div>
+<div class="ph"><div class="top"><span class="sq">‹</span><span class="pill">★ 14/120</span><span class="pill"><i class="cn"></i>240</span></div>
+<div class="map"><svg class="path" viewBox="0 0 354 700"><path d="M70 640 C 250 600, 290 540, 260 470 S 80 380, 100 300 S 280 220, 250 140 S 90 60, 120 10" fill="none" stroke="#d9b26a" stroke-width="6" stroke-dasharray="2 14" stroke-linecap="round" opacity=".7"/></svg>
+<div class="node" style="left:34px;top:600px">⚱<b>Antechamber ★★★</b></div><div class="node now" style="left:224px;top:430px">🧭<b>Hall of Mirrors 4/10</b></div><div class="node lock" style="left:64px;top:262px">🔒<b>Gallery of Masks</b></div><div class="node lock" style="left:214px;top:104px">🔒<b>Hall of Pillars</b></div></div><p class="cap">Chamber map: winding path of medallions</p></div>
+<div class="ph"><div class="top"><span class="sq">‹</span><span class="pill">II · 5</span><span class="pill">🔥🔥🔥</span><span class="pill"><i class="cn"></i>240</span></div>
+<div class="board"><i class="s"></i><i class="l"></i><i class="l"></i><i class="l"></i><i></i><i class="l"></i><i class="l"></i><i></i><i class="l"></i><i class="l"></i><i></i><i class="l"></i><i class="l"></i><i class="s"></i><i class="l"></i><i class="l"></i><i></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i class="l"></i><i></i><i class="l"></i><i class="l"></i></div>
+<div class="tools"><div class="tl">↶</div><div class="tl on">◉</div><div class="tl">✕</div><div class="tl">💡</div></div><p class="cap">Compact HUD in one row, icon tools, glowing lit tiles</p></div>
+<div class="ph"><div class="rays"></div><div class="medal">☀</div><div class="fl">🔥🔥🔥</div><div class="pill" style="margin-top:14px"><i class="cn"></i>+25</div><div class="next">›</div><p class="cap">Solved: rays, medal, flames pop, big round Next</p></div>
+</body></html>
