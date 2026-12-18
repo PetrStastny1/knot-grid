@@ -9,7 +9,7 @@ Zkratky důkazů: `e2e:` = test v `e2e/`, `review` = `docs/reviews/2026-12-18-pr
 
 | # | Požadavek | Stav | Důkaz |
 |---|---|---|---|
-| 1 | Úvodní stažení ≤ 50 MB | OK | `lightlock-crazygames.zip` 60 kB, rozbaleno 310 kB |
+| 1 | Úvodní stažení ≤ 50 MB | OK | `lightlock-crazygames.zip` 64 kB, rozbaleno 329 kB |
 | 2 | Celkem ≤ 250 MB, ≤ 1500 souborů | OK | 5 souborů |
 | 3 | ≤ 20 MB pro mobilní homepage | OK | 310 kB |
 | 4 | P: pod 8 MB | – | (splněno i tak) |

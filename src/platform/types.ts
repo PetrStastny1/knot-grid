@@ -31,8 +31,10 @@ export interface PlatformAdapter {
   /**
    * Plays a rewarded video. `onStart` runs when the ad actually starts (mute audio then).
    * Resolves true only when the video finished; gameplay stays stopped until the game restarts it.
+   * When the adapter gave up waiting (resolved false) and the same video still reports a genuine
+   * finish later, `onLateReward` runs exactly once; it never runs after a resolved true.
    */
-  rewardedAd(onStart: () => void): Promise<boolean>;
+  rewardedAd(onStart: () => void, onLateReward?: () => void): Promise<boolean>;
   /** A midgame break between chambers. Always resolves, also on adError. */
   midgameAd(onStart: () => void): Promise<void>;
   /** The portal asks for muted audio (CrazyGames settings.muteAudio). */

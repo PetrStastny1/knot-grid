@@ -7,7 +7,9 @@ const SDK_TIME_LIMIT_MS = 5000;
 /**
  * An ad that never reports adFinished/adError must not keep the game muted and locked. Without
  * adStarted the request is given up after AD_START_LIMIT_MS; a started ad after AD_PLAY_LIMIT_MS.
- * Either way the result is "not finished", so no reward is granted.
+ * Either way the promise resolves "not finished" and the game takes its sound and controls back.
+ * If that same request later reports a genuine adFinished (after its adStarted), the player did
+ * watch the ad to the end: `onLateReward` runs once for it. A late adError is ignored.
  */
 export const AD_START_LIMIT_MS = 15_000;
 export const AD_PLAY_LIMIT_MS = 120_000;
@@ -77,14 +79,21 @@ export function createCrazyGamesAdapter({ launch, openStorage, loadSdk }: CrazyG
   });
   const idle = () => sdk !== null && !adRunning;
 
-  function runAd(type: 'rewarded' | 'midgame', onStart: () => void): Promise<boolean> {
+  function runAd(type: 'rewarded' | 'midgame', onStart: () => void, onLateReward?: () => void): Promise<boolean> {
     const connected = sdk;
     if (!connected || adRunning) return Promise.resolve(false);
     signal.stop();
     adRunning = true;
     return new Promise((resolve) => {
       let settled = false;
-      let limit = setTimeout(() => finish(false), AD_START_LIMIT_MS);
+      let started = false;
+      let rewarded = false;
+      let timedOut = false;
+      const giveUp = () => {
+        timedOut = !settled;
+        finish(false);
+      };
+      let limit = setTimeout(giveUp, AD_START_LIMIT_MS);
       const finish = (completed: boolean) => {
         if (settled) return;
         settled = true;
@@ -95,13 +104,26 @@ export function createCrazyGamesAdapter({ launch, openStorage, loadSdk }: CrazyG
       try {
         connected.ad.requestAd(type, {
           adStarted: () => {
+            started = true;
             // Too late: the game already took its sound and controls back.
             if (settled) return;
             clearTimeout(limit);
-            limit = setTimeout(() => finish(false), AD_PLAY_LIMIT_MS);
+            limit = setTimeout(giveUp, AD_PLAY_LIMIT_MS);
             onStart();
           },
-          adFinished: () => finish(true),
+          adFinished: () => {
+            // One reward per request, however often the SDK reports the finish.
+            if (rewarded) return;
+            if (!settled) {
+              rewarded = true;
+              return finish(true);
+            }
+            // The request timed out, but the ad really ran to the end: reward it late.
+            // Not after adError or a throwing requestAd: those ended the request for good.
+            if (!timedOut || !started) return;
+            rewarded = true;
+            onLateReward?.();
+          },
           adError: () => finish(false),
         });
       } catch {
@@ -157,7 +179,7 @@ export function createCrazyGamesAdapter({ launch, openStorage, loadSdk }: CrazyG
       return type === 'desktop' || type === 'tablet' || type === 'mobile' ? (type as DeviceType) : null;
     },
     rewardedAdsOffered: () => launch === 'full' && sdk !== null,
-    rewardedAd: (onStart) => (launch === 'full' ? runAd('rewarded', onStart) : Promise.resolve(false)),
+    rewardedAd: (onStart, onLateReward) => (launch === 'full' ? runAd('rewarded', onStart, onLateReward) : Promise.resolve(false)),
     midgameAd: async (onStart) => {
       if (launch === 'full') await runAd('midgame', onStart);
     },

@@ -792,20 +792,26 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     layer.querySelector('[data-act=ad]')?.addEventListener('click', async () => {
       closeLayer();
       const requestedOn = play;
-      const completed = await platform.rewardedAd(() => {
-        adPlaying = true;
-        applySettings();
-      });
+      // The hint belongs to the board it was asked on. After leaving that board it stays banked.
+      // A late reward (the ad outlived the adapter's limit) also waits in the bank while a sheet is open.
+      const reward = (late: boolean) => {
+        setProgress(grantHint(progress()));
+        if (play && play === requestedOn && !play.done && !(late && layer.classList.contains('open'))) {
+          refreshPlay();
+          hint();
+        } else screen.querySelectorAll<HTMLElement>('[data-hints]').forEach((b) => (b.textContent = String(progress().hints)));
+      };
+      const completed = await platform.rewardedAd(
+        () => {
+          adPlaying = true;
+          applySettings();
+        },
+        () => reward(true),
+      );
       adPlaying = false;
       applySettings();
       resume();
-      if (!completed) return;
-      setProgress(grantHint(progress()));
-      // The hint belongs to the board it was asked on. After leaving that board it stays banked.
-      if (play && play === requestedOn && !play.done) {
-        refreshPlay();
-        hint();
-      } else screen.querySelectorAll<HTMLElement>('[data-hints]').forEach((b) => (b.textContent = String(progress().hints)));
+      if (completed) reward(false);
     });
   }
 
