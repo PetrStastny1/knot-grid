@@ -294,7 +294,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
         const gilded = chamber && chamberGoldCount(p, CHAMBERS.indexOf(chamber)) === chamber.slots.length;
         const source = chamber ? chamberName(chamber.id) : t('streakRelic', { n: streak!.days });
         return `<div class="relic-card ${owned ? 'owned' : ''} ${gilded ? 'gilded' : ''}">
-          <span class="relic-ico">${icon(owned ? r : 'lock')}</span>
+          <span class="relic-ico ${owned ? 'owned' : ''}">${icon(owned ? r : 'lock')}</span>
           <strong>${owned ? esc(relicName(r)) : '?'}</strong><span>${esc(source)}</span></div>`;
       }).join('')}</div>`;
     screen.querySelector('[data-act=home]')!.addEventListener('click', showHome);
@@ -412,7 +412,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
             ${coinChip()}
           </div>
           <div class="stage" data-stage></div>
-          ${mode.kind === 'level' ? `<div class="descent mini" aria-hidden="true">${descent(mode.ref)}</div>` : `<p class="daily-note">${icon('flame')}${t('streak', { n: currentStreak(p, mode.date) })}</p>`}
+          ${mode.kind === 'level' ? `<div class="descent mini" aria-hidden="true">${descent(mode.ref)}</div>` : `<p class="daily-note">${icon('flame')}${currentStreak(p, mode.date) ? t('streak', { n: currentStreak(p, mode.date) }) : t('streakStart')}</p>`}
         </div>
         <button class="rule-strip" data-act="rules"><span class="rule-art">${ruleArt()}</span><p>${esc(t('ruleShort'))}</p>${elementsOf(puzzle).length ? `<span class="more">+${elementsOf(puzzle).length}</span>` : ''}</button>
         <div class="tools" data-tools-phone></div>
@@ -668,6 +668,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     delete boards[boardKey(current.mode)];
     update({ boards, onboarded: true });
     current.board.celebrate();
+    sparkBurst(current.board.element);
     audio.play('solve');
     navigator.vibrate?.([20, 40, 30]);
     refreshPlay();
@@ -764,6 +765,31 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     if (ref.level + 1 < levelCount(ref.chamber)) return { chamber: ref.chamber, level: ref.level + 1 };
     if (CHAMBERS[ref.chamber].largeBoard) return null;
     return nextLevel(p);
+  }
+
+  /** Golden sparks fly out of the board when the light holds. */
+  function sparkBurst(from: HTMLElement) {
+    if (reducedMotion()) return;
+    const box = from.getBoundingClientRect();
+    const cx = box.left + box.width / 2;
+    const cy = box.top + box.height / 2;
+    for (let i = 0; i < 36; i++) {
+      const spark = document.createElement('i');
+      spark.className = 'spark';
+      spark.style.left = `${cx}px`;
+      spark.style.top = `${cy}px`;
+      document.body.append(spark);
+      const angle = (i / 36) * Math.PI * 2 + (i % 3) * 0.2;
+      const dist = box.width * (0.35 + ((i * 37) % 23) / 40);
+      const anim = spark.animate(
+        [
+          { transform: 'translate(-50%,-50%) scale(1)', opacity: 1 },
+          { transform: `translate(calc(-50% + ${Math.cos(angle) * dist}px), calc(-50% + ${Math.sin(angle) * dist + 40}px)) scale(.2)`, opacity: 0 },
+        ],
+        { duration: 900 + (i % 5) * 120, easing: 'cubic-bezier(.2,.7,.3,1)', delay: 120 + (i % 4) * 40 },
+      );
+      anim.onfinish = () => spark.remove();
+    }
   }
 
   function flyCoins(amount: number) {

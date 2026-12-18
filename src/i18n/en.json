@@ -123,5 +123,6 @@
   "a11yAltar": "altar, needs two beams",
   "ruleShort": "One seal per zone. Seals stop light, never touch. No dark tiles.",
   "rulesTitle": "Rules of the temple",
-  "chamberProgress": "Chamber progress · {n}/{total}"
+  "chamberProgress": "Chamber progress · {n}/{total}",
+  "streakStart": "Solve today to start a streak"
 }

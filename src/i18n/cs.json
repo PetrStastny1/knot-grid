@@ -123,5 +123,6 @@
   "a11yAltar": "oltář, potřebuje dva paprsky",
   "ruleShort": "Jedna pečeť na zónu. Pečeti zastaví světlo a nedotýkají se. Žádná tma.",
   "rulesTitle": "Pravidla chrámu",
-  "chamberProgress": "Postup komnatou · {n}/{total}"
+  "chamberProgress": "Postup komnatou · {n}/{total}",
+  "streakStart": "Vyřeš dnešek a začni sérii"
 }
