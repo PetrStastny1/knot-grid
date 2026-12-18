@@ -63,6 +63,7 @@ const FIXTURE_LABEL: Record<FixtureKind, 'a11yMirror' | 'a11yPillar' | 'a11yPris
 
 export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean) => void): Board {
   const { n, zones, torches, fixtures, altars } = puzzle;
+  const col = (c: number) => c % n;
   const root = document.createElement('div');
   root.className = 'board';
   root.style.setProperty('--n', String(n));
@@ -223,6 +224,29 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
     return { torch, cells: nodes.map((node) => node.cell), runs, el: torchEl };
   });
 
+  const fxEl = document.createElement('div');
+  fxEl.className = 'board-fx';
+  fxEl.setAttribute('aria-hidden', 'true');
+  root.append(fxEl);
+  const calm = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /** A ring of gold sparks where a seal lands. Few nodes, CSS only, removed when done. */
+  function sparks(c: number) {
+    if (calm()) return;
+    const [x, y] = center(c);
+    for (let k = 0; k < 10; k++) {
+      const p = document.createElement('i');
+      const a = (k / 10) * Math.PI * 2 + (k % 2) * 0.3;
+      const d = 0.55 + (k % 3) * 0.18;
+      p.style.setProperty('--x', String(x));
+      p.style.setProperty('--y', String(y));
+      p.style.setProperty('--tx', (Math.cos(a) * d).toFixed(3));
+      p.style.setProperty('--ty', (Math.sin(a) * d).toFixed(3));
+      p.addEventListener('animationend', () => p.remove());
+      fxEl.append(p);
+    }
+  }
+
   let current: BoardView | null = null;
   let focused = 0;
   let ignited = false;
@@ -265,6 +289,7 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
     element: root,
     update(view, changed) {
       const prevSeals = current ? new Set(current.seals) : null;
+      const prevLit = current ? current.evaluation.light.map((l, c) => l > 0 && !current!.seals.has(c) && !current!.evaluation.dark[c]) : null;
       current = { ...view, seals: new Set(view.seals), marks: new Set(view.marks) };
       const ev = view.evaluation;
       for (let c = 0; c < n * n; c++) {
@@ -272,7 +297,17 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
         const tile = tiles[c];
         const seal = view.seals.has(c);
         const wasSeal = prevSeals?.has(c) ?? false;
-        tile.classList.toggle('lit', ev.light[c] > 0 && !seal && !ev.dark[c]);
+        const isLit = ev.light[c] > 0 && !seal && !ev.dark[c];
+        tile.classList.toggle('lit', isLit);
+        // A tile the light just reached kindles; one that just lost it gutters. Timed to the beam.
+        if (prevLit && ignited && isLit !== prevLit[c] && !seal) {
+          const from = changed ?? c;
+          const dist = Math.abs((from % n) - col(c)) + Math.abs(Math.floor(from / n) - Math.floor(c / n));
+          tile.style.setProperty('--kd', `${dist * 26 + 60}ms`);
+          tile.classList.remove('kindle', 'douse');
+          void tile.offsetWidth;
+          tile.classList.add(isLit ? 'kindle' : 'douse');
+        }
         tile.classList.toggle('dark', ev.dark[c]);
         tile.classList.toggle('doomed', ev.doomed.has(c));
         tile.classList.toggle('seal', seal);
@@ -286,6 +321,10 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
           tile.classList.remove('thud');
           void tile.offsetWidth;
           tile.classList.add('thud');
+          sparks(c);
+          root.classList.remove('thump');
+          void root.offsetWidth;
+          root.classList.add('thump');
         }
         tile.setAttribute('aria-label', tileLabel(c, view));
       }

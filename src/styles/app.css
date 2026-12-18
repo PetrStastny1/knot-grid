@@ -521,3 +521,122 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
    costs no frames. Any input or screen change wakes them (app.ts). */
 .idle .screen *, .idle .screen *::before, .idle .screen *::after,
 .idle .temple, .idle .temple *, .idle .temple::before, .idle .temple::after { animation-play-state: paused !important; }
+
+/* ================================================================== game UI pass (18. 12. 2026)
+   Chunky, tactile controls (a lip that presses down), icons first, a PLAY medallion, a chamber
+   map, a one-row play HUD and more light on the board. Colours stay in tokens.css. */
+.round, .tool, .btn-ghost, .tile-btn, .chip, .level, .chamber-relic {
+  --lip: #0b0806;
+  background: linear-gradient(180deg, #3e3329, #211a14);
+  border: 1px solid var(--line-strong);
+  box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.22), 0 4px 0 var(--lip), 0 8px 16px rgba(0, 0, 0, 0.45);
+  transition: transform 90ms ease, box-shadow 90ms ease, background var(--t-fast), filter var(--t-fast);
+}
+.chip { box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.2), 0 3px 0 var(--lip); font-weight: 750; }
+.round:active, .tool:active:not(:disabled), .btn-ghost:active, .tile-btn:active, .level:active:not(:disabled) {
+  transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.15), 0 1px 0 var(--lip), 0 3px 8px rgba(0, 0, 0, 0.4); }
+.btn-primary { box-shadow: 0 1px 0 rgba(255, 244, 210, 0.75) inset, 0 5px 0 #6b4718, 0 12px 30px rgba(230, 170, 80, 0.3); }
+.btn-primary:active { transform: translateY(4px); box-shadow: 0 1px 0 rgba(255, 244, 210, 0.75) inset, 0 1px 0 #6b4718, 0 6px 16px rgba(230, 170, 80, 0.25); }
+.round { border-radius: 15px; }
+.round .ic { width: 24px; height: 24px; }
+
+/* Tools: icons first, a short label under them. */
+.tools { gap: 10px; }
+.tool { min-height: 66px; border-radius: 20px; gap: 2px; font-size: 11px; font-weight: 750; letter-spacing: 0.02em; text-transform: uppercase; color: var(--text-3); }
+.tool .ic { width: 30px; height: 30px; stroke-width: 2; }
+.tool.on { background: linear-gradient(180deg, #f6d898, #c08a3e); color: var(--gold-ink); border-color: #ffe9b8; --lip: #6b4718;
+  box-shadow: inset 0 2px 0 #fff4d6, 0 4px 0 var(--lip), 0 0 22px rgba(255, 190, 90, 0.35); }
+.tool.on .ic { color: var(--gold-ink); }
+.badge { top: 4px; right: calc(50% - 30px); box-shadow: 0 2px 0 #6b4718; }
+
+/* Home: the PLAY medallion. */
+.play-medal { position: relative; justify-self: center; width: 168px; height: 168px; border-radius: 50%; border: 0; padding: 0; margin: -54px 0 6px; z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--gold-ink);
+  background: radial-gradient(circle at 40% 28%, #fff2cc, #e5b865 45%, #a8742f);
+  box-shadow: 0 0 0 7px #241b14, 0 0 0 9px rgba(232, 200, 140, 0.45), 0 9px 0 7px #120d09, 0 0 60px rgba(255, 180, 80, 0.5);
+  transition: transform 90ms ease, box-shadow 90ms ease; animation: medal-breathe 3.2s ease-in-out infinite; }
+.play-medal:active { transform: translateY(5px); box-shadow: 0 0 0 7px #241b14, 0 0 0 9px rgba(232, 200, 140, 0.45), 0 3px 0 7px #120d09, 0 0 40px rgba(255, 180, 80, 0.45); }
+.play-medal .pm-face { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.play-medal .pm-ico { width: 54px; height: 54px; fill: var(--gold-ink); stroke-width: 1; margin-left: 6px; }
+.play-medal strong { font-size: 17px; font-weight: 850; letter-spacing: 0.08em; text-transform: uppercase; }
+.play-medal small { font-size: 12px; font-weight: 700; opacity: 0.72; max-width: 130px; text-align: center; line-height: 1.15; }
+@keyframes medal-breathe { 50% { box-shadow: 0 0 0 7px #241b14, 0 0 0 9px rgba(246, 219, 160, 0.7), 0 9px 0 7px #120d09, 0 0 90px rgba(255, 190, 90, 0.75); } }
+.home .door-art { width: min(70vw, 34vh, 320px); }
+.home-actions { gap: 14px; }
+.tile-btn { position: relative; min-height: 76px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+.tile-btn .ic { width: 30px; height: 30px; color: var(--gold); }
+.tile-btn .badge { top: 8px; right: 12px; }
+.daily-card { box-shadow: inset 0 1px 0 rgba(255, 230, 180, 0.2), 0 4px 0 #0b0806, 0 8px 16px rgba(0, 0, 0, 0.45); }
+
+/* Chamber map: medallions on a winding path, the current one glows. */
+.map-scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 560px; margin: 0 auto; }
+.map-path { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.map-path path { fill: none; stroke: rgba(232, 200, 140, 0.28); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1 13; }
+.map-path path.done { stroke: #f2cf86; filter: drop-shadow(0 0 4px rgba(255, 190, 90, 0.7)); }
+.chamber-map { position: relative; gap: 4px; padding: 18px 8px 40px; overflow: visible; max-width: none; }
+.chamber-map li { display: flex; }
+.chamber-map li.right { justify-content: flex-end; }
+.chamber-map .chamber { width: auto; max-width: 78%; display: flex; align-items: center; gap: 14px; padding: 8px; background: none; border: 0; box-shadow: none; }
+.chamber-map li.right .chamber { flex-direction: row-reverse; text-align: right; }
+.chamber-map .chamber:hover:not(:disabled) { background: none; filter: brightness(1.1); }
+.chamber-map .chamber-relic { position: relative; width: 74px; height: 74px; border-radius: 50%; flex: none; color: var(--gold); --lip: #0b0806;
+  box-shadow: 0 0 0 5px #241c15, 0 6px 0 5px var(--lip); }
+.chamber-map .chamber-relic .ic { width: 32px; height: 32px; }
+.chamber-map .chamber-relic em { position: absolute; bottom: -6px; right: -6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-style: normal;
+  font-size: 13px; font-weight: 850; background: var(--stone-3); color: var(--text-2); border: 1px solid var(--line-strong); }
+.chamber-map .complete .chamber-relic { background: radial-gradient(circle at 40% 30%, #fff2cc, #d9a856 50%, #8a5d22); color: var(--gold-ink);
+  box-shadow: 0 0 0 5px #241c15, 0 6px 0 5px var(--lip), 0 0 24px rgba(255, 180, 80, 0.4); }
+.chamber-map .complete .chamber-relic em { background: var(--gold); color: var(--gold-ink); border: 0; }
+.chamber-map .current .chamber-relic { border-color: var(--gold-hi); color: var(--gold-hi); animation: map-glow 2s ease-in-out infinite; }
+@keyframes map-glow { 50% { box-shadow: 0 0 0 5px #241c15, 0 6px 0 5px #0b0806, 0 0 40px rgba(255, 200, 110, 0.85); } }
+.chamber-map .chamber:active:not(:disabled) .chamber-relic { transform: translateY(3px); }
+.chamber-map .chamber-txt { display: grid; gap: 4px; min-width: 0; }
+.chamber-map .chamber-txt strong { font-size: 18px; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9); }
+.chamber-map .chamber-bar { width: 110px; }
+.chamber-map li.right .chamber-bar { justify-self: end; }
+.chamber-map .locked { opacity: 0.55; }
+.level { border-radius: 18px; font-size: 20px; font-weight: 850; }
+.level.gold { background: linear-gradient(180deg, #f6d898, #c08a3e); color: var(--gold-ink); --lip: #6b4718; }
+.level.gold .lv-flames .fl.on { color: #7a3d0c; filter: none; }
+
+/* Play HUD: one row on top. */
+.play .bar { gap: 8px; }
+.play .bar .mid { text-align: left; }
+.play .bar .mid strong { font-size: 19px; }
+.play .bar .mid span { font-size: 12px; font-weight: 650; letter-spacing: 0.04em; }
+.play .bar .chip { height: 36px; padding: 0 9px; gap: 4px; }
+.play .bar .flames-chip { padding: 0 8px; gap: 0; }
+.play .bar .coins .ic { width: 16px; height: 16px; }
+.play .status .chip { height: 30px; }
+.play.lesson .bar .flames-chip { display: none; }
+.play .status .coins { height: 30px; }
+@media (min-width: 1000px) and (min-height: 560px) { .play .bar .mid { text-align: center; } }
+
+/* Board: a seal lands with sparks and a small thump; light kindles tiles in the beam's wake. */
+.board-fx { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+.screen { overflow: clip; }
+.board-fx i { position: absolute; left: calc(var(--x) * var(--cell)); top: calc(var(--y) * var(--cell)); width: 6px; height: 6px; margin: -3px; border-radius: 50%;
+  background: #fff1c4; box-shadow: 0 0 8px 2px rgba(255, 190, 90, 0.9); animation: seal-spark 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards; }
+@keyframes seal-spark { from { transform: translate(0, 0) scale(1.2); opacity: 1; } to { transform: translate(calc(var(--tx) * var(--cell)), calc(var(--ty) * var(--cell))) scale(0.2); opacity: 0; } }
+.board.thump .tiles { animation: thump 220ms ease-out; }
+@keyframes thump { 40% { transform: scale(0.992) translateY(1px); } }
+.tile.kindle { animation: kindle 620ms ease-out var(--kd, 0ms) both; }
+@keyframes kindle { 0% { filter: brightness(1); } 30% { filter: brightness(1.75) saturate(1.2); box-shadow: inset 0 0 calc(var(--cell) * 0.5) rgba(255, 230, 160, 0.85); } 100% { filter: brightness(1); } }
+.tile.douse { animation: douse 420ms ease-out var(--kd, 0ms) both; }
+@keyframes douse { 0% { filter: brightness(1.3); } 40% { filter: brightness(0.55); } 100% { filter: brightness(1); } }
+.tile.lit::after { background: radial-gradient(circle at 50% 50%, rgba(255, 226, 160, 0.3), transparent 70%); }
+.tile.seal { overflow: visible; }
+
+/* Solved: rays behind a big sun medal, flames and coins pop in turn. */
+.burst-wrap { position: relative; width: 132px; height: 132px; display: grid; place-items: center; margin-top: -6px; }
+.burst-wrap .rays { position: absolute; inset: -55%; border-radius: 50%; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 220, 150, 0.34) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(closest-side, #000 22%, transparent 72%); mask: radial-gradient(closest-side, #000 22%, transparent 72%);
+  animation: spin 16s linear infinite, fade-in 600ms ease 900ms both; }
+.burst-wrap .seal-burst { width: 118px; height: 118px; position: relative; }
+.burst-wrap .seal-burst .burst { width: 60px; height: 60px; }
+.sheet.solved { overflow: visible; background: var(--grain), radial-gradient(120% 70% at 50% 0%, #4a3a26, #1d1712 70%); }
+.sheet.solved h2 { font-size: 30px; text-shadow: 0 0 24px rgba(255, 190, 90, 0.45); }
+.flames-big .fl .ic { width: 46px; height: 46px; }
+.solved-actions .btn-primary { min-height: 62px; font-size: 20px; }

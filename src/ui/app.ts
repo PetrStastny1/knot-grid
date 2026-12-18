@@ -180,9 +180,9 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       </section>
       <nav class="home-actions">
         <div class="logo logo-desk" aria-hidden="true"><h1>${t('title')}</h1><p>${t('tagline')}</p></div>
-        <button class="btn-primary big" data-act="continue">
-          ${icon('play')}<span>${next ? t('continue') : t('chambers')}</span>
-          ${next ? `<small>· ${esc(chamberName(CHAMBERS[next.chamber].id))} ${next.level + 1}/${levelCount(next.chamber)}</small>` : ''}
+        <button class="play-medal" data-act="continue">
+          <span class="pm-face">${icon('play', 'ic pm-ico')}<strong>${next ? t('continue') : t('chambers')}</strong></span>
+          ${next ? `<small>${esc(chamberName(CHAMBERS[next.chamber].id))} ${next.level + 1}/${levelCount(next.chamber)}</small>` : ''}
         </button>
         ${
           dailyOpen
@@ -199,14 +199,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
         </button>`
         }
         <div class="row2">
-          <button class="btn-ghost" data-act="chambers">${icon('map')}${t('chambers')}</button>
-          <button class="btn-ghost" data-act="relics">${icon('amphora')}${t('relics')}</button>
-        </div>
-        <div class="relic-strip" aria-label="${t('relicsCount', { n: found, total: ALL_RELICS.length })}">
-          <span class="slots">${ALL_RELICS.slice(0, 5)
-            .map((r) => `<i class="slot ${p.relics.includes(r) ? '' : 'empty'}">${icon(p.relics.includes(r) ? r : 'lock')}</i>`)
-            .join('')}</span>
-          <span>${t('relicsCount', { n: found, total: ALL_RELICS.length })}</span>
+          <button class="tile-btn" data-act="chambers">${icon('map')}<span>${t('chambers')}</span></button>
+          <button class="tile-btn" data-act="relics" aria-label="${t('relics')} · ${t('relicsCount', { n: found, total: ALL_RELICS.length })}">${icon('amphora')}<span>${t('relics')}</span><em class="badge">${found}/${ALL_RELICS.length}</em></button>
         </div>
         ${save.isPersistent() ? '' : `<p class="note">${t('progressNotSaved')}</p>`}
       </nav>`;
@@ -267,26 +261,53 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
         <div class="mid"><strong>${t('chambers')}</strong></div>
         ${coinChip()}
       </header>
-      <ol class="chamber-list">${CHAMBERS.map((c, i) => {
+      <div class="map-scroll"><svg class="map-path" aria-hidden="true"><path d=""/><path class="done" d=""/></svg>
+      <ol class="chamber-list chamber-map">${CHAMBERS.map((c, i) => {
         const open = chamberUnlocked(p, i);
         const tooSmall = c.largeBoard && !largeBoardFits();
         const solvedCount = chamberSolvedCount(p, i);
         const total = levelCount(i);
         const gold = chamberGoldCount(p, i);
         const note = !open ? (c.largeBoard ? t('lockedVault', { n: VAULT_AFTER }) : t('locked')) : tooSmall ? t('largeScreen') : `${solvedCount}/${total}`;
-        return `<li><button class="chamber ${open && !tooSmall ? '' : 'locked'} ${chamberComplete(p, i) ? 'complete' : ''}" data-chamber="${i}" ${open && !tooSmall ? '' : 'disabled'}>
-          <span class="chamber-relic">${icon(open ? c.relic : 'lock')}</span>
-          <span class="chamber-txt"><strong>${c.largeBoard ? '' : `${i + 1} · `}${esc(chamberName(c.id))}</strong><span>${note}${gold && gold === total ? ` · ${t('allGold')}` : ''}</span></span>
-          <span class="chamber-bar"><i style="width:${(solvedCount / total) * 100}%"></i></span>
+        const current = open && !tooSmall && !chamberComplete(p, i) && !c.largeBoard;
+        return `<li class="${i % 2 ? 'right' : 'left'}"><button class="chamber ${open && !tooSmall ? '' : 'locked'} ${chamberComplete(p, i) ? 'complete' : ''} ${current ? 'current' : ''}" data-chamber="${i}" ${open && !tooSmall ? '' : 'disabled'}>
+          <span class="chamber-relic">${icon(open ? c.relic : 'lock')}${c.largeBoard ? '' : `<em>${i + 1}</em>`}</span>
+          <span class="chamber-txt"><strong>${esc(chamberName(c.id))}</strong><span>${note}${gold && gold === total ? ` · ${t('allGold')}` : ''}</span>
+          <span class="chamber-bar"><i style="width:${(solvedCount / total) * 100}%"></i></span></span>
         </button></li>`;
-      }).join('')}</ol>`;
+      }).join('')}</ol></div>`;
     screen.querySelector('[data-act=home]')!.addEventListener('click', showHome);
+    drawMapPath();
+    screen.querySelector('.chamber.current')?.scrollIntoView({ block: 'center' });
     screen.querySelectorAll<HTMLButtonElement>('[data-chamber]').forEach((b) =>
       b.addEventListener('click', () => {
         audio.play('tap');
         showLevels(Number(b.dataset.chamber));
       }),
     );
+  }
+
+  /** The dashed path that winds through the chamber medallions; the walked part is gold. */
+  function drawMapPath() {
+    const scroll = screen.querySelector<HTMLElement>('.map-scroll');
+    const svg = scroll?.querySelector<SVGSVGElement>('.map-path');
+    if (!scroll || !svg) return;
+    const box = scroll.getBoundingClientRect();
+    const pts = [...scroll.querySelectorAll<HTMLElement>('.chamber-relic')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.left - box.left + r.width / 2, r.top - box.top + scroll.scrollTop + r.height / 2, el.closest('.chamber')!.classList.contains('complete') ? 1 : 0] as const;
+    });
+    svg.setAttribute('width', String(scroll.scrollWidth));
+    svg.setAttribute('height', String(scroll.scrollHeight));
+    const seg = (a: (typeof pts)[number], b: (typeof pts)[number]) => {
+      const my = (a[1] + b[1]) / 2;
+      return `M${a[0]} ${a[1]} C${a[0]} ${my} ${b[0]} ${my} ${b[0]} ${b[1]}`;
+    };
+    const all = pts.slice(1).map((b, k) => seg(pts[k], b)).join(' ');
+    const walked = pts.slice(1).flatMap((b, k) => (pts[k][2] ? [seg(pts[k], b)] : [])).join(' ');
+    const [base, done] = svg.querySelectorAll('path');
+    base.setAttribute('d', all);
+    done.setAttribute('d', walked);
   }
 
   function showLevels(chamber: number) {
@@ -447,6 +468,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
         <header class="bar">
           <button class="round" data-act="home" aria-label="${t('back')}">${icon('chevron-left')}</button>
           <div class="mid"><strong>${title}</strong><span>${sub}</span></div>
+          <span class="chip flames-chip" data-flames title="${t('flamesHelp')}"></span>
           <button class="round" data-act="settings" aria-label="${t('settings')}">${icon('settings')}</button>
         </header>
         <div class="stage-wrap">
@@ -459,12 +481,11 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
           </section>`
               : ''
           }
+          <div class="stage" data-stage></div>
           <div class="status">
             <span class="chip seals-chip"><span class="seal-dot"></span><b data-seal-count></b><span class="pips" data-pips></span></span>
-            <span class="chip flames-chip" data-flames title="${t('flamesHelp')}"></span>
             ${coinChip()}
           </div>
-          <div class="stage" data-stage></div>
           ${mode.kind === 'level' ? `<div class="descent mini" aria-hidden="true" data-descent-mini>${descent(mode.ref)}</div>` : `<p class="daily-note">${icon('flame')}${currentStreak(p, mode.date) ? t('streak', { n: currentStreak(p, mode.date) }) : t('streakStart')}</p>`}
         </div>
         <button class="rule-strip" data-act="rules" ${lessonNo ? 'hidden' : ''}><span class="rule-art">${ruleArt()}</span><p>${esc(t('ruleShort'))}</p>${extras.length ? `<span class="more">${esc(t('moreRules', { n: extras.length }))}</span>` : ''}</button>
@@ -830,7 +851,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       ? `<div class="relic-reveal"><div class="rays"></div><span class="relic-ico big owned">${icon(r.relic)}</span></div>
          <p class="eyebrow">${chamberDone ? t('chamberOpened') : t('relicFound')}</p><h2>${esc(relicName(r.relic))}</h2>
          ${chamberDone ? `<p class="bonus">${t('relicBonus', { coins: REWARD.chamber, hints: r.hints })}</p>` : ''}`
-      : `<div class="seal-burst">${icon('sun', 'ic burst')}</div><h2>${r.daily !== null ? t('dailyDone') : t('solvedTitle')}</h2>`;
+      : `<div class="burst-wrap"><div class="rays"></div><div class="seal-burst">${icon('sun', 'ic burst')}</div></div><h2>${r.daily !== null ? t('dailyDone') : t('solvedTitle')}</h2>`;
     layer.innerHTML = `<div class="doors" aria-hidden="true"><i class="door-l"></i><i class="door-r"></i><i class="door-light"></i></div>
       <div class="sheet solved center" role="dialog" aria-modal="true">
         ${relicBlock}
@@ -1004,7 +1025,10 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   let resizeFrame = 0;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(resizeFrame);
-    resizeFrame = requestAnimationFrame(fitBoard);
+    resizeFrame = requestAnimationFrame(() => {
+      fitBoard();
+      drawMapPath();
+    });
   });
   document.addEventListener('visibilitychange', () => {
     if (!play?.started || play.done) return;
