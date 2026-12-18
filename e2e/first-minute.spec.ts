@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { type Puzzle, evaluate } from '../src/game/logic/torchlight.ts';
+import historicalV1 from '../src/game/storage/fixtures/save-v1-4981457.json' with { type: 'json' };
 import { expectNoErrors, levels, saveWith, seedSave, solve, watchConsole } from './helpers.ts';
 
 test('a new player lands in lesson 1 with a one-line goal, a checklist and a hand on the first tap', async ({ page }) => {
@@ -127,6 +128,16 @@ test('progress survives a reload', async ({ page }) => {
   await page.reload();
   await expect(page.locator('.screen.home')).toBeVisible();
   await expect(page.locator('[data-act=continue]')).toContainText('2/10');
+});
+
+test('a save from the first build (commit 4981457) keeps its progress and is backed up', async ({ page }) => {
+  const errors = watchConsole(page);
+  await seedSave(page, historicalV1);
+  await page.goto('./');
+  await expect(page.locator('[data-act=continue]')).toContainText('3/10');
+  await expect(page.locator('[data-coins]:visible').first()).toContainText('310');
+  expect(await page.evaluate(() => localStorage.getItem('knot-grid:save.backup'))).toBe(JSON.stringify(historicalV1));
+  await expectNoErrors(errors);
 });
 
 test('the game runs when storage is blocked', async ({ page }) => {
