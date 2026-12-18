@@ -10,7 +10,9 @@ test('home shows the daily treasure; it plays, pays and starts a streak', async 
   await page.locator('[data-act=daily]').click();
   await expect(page.locator('.screen.play.is-daily')).toBeVisible();
   const hint = page.locator('.tool[data-act=hint]:visible');
-  for (let k = 0; k < 7; k++) await hint.click();
+  // As many hints as the board has seals (the treasure's size depends on the date).
+  const seals = Math.sqrt(await page.locator('.tile').count());
+  for (let k = 0; k < seals; k++) await hint.click();
   await expect(page.locator('.sheet.solved')).toBeVisible();
   await expect(page.locator('.streak-line')).toContainText('1');
   await expect(page.locator('[data-act=copy]')).toBeVisible();

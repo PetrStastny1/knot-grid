@@ -230,21 +230,15 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
   root.append(fxEl);
   const calm = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  /** A ring of gold sparks where a seal lands. Few nodes, CSS only, removed when done. */
+  /** A ring of gold sparks where a seal lands: one node, CSS only, removed when done. */
   function sparks(c: number) {
     if (calm()) return;
     const [x, y] = center(c);
-    for (let k = 0; k < 10; k++) {
-      const p = document.createElement('i');
-      const a = (k / 10) * Math.PI * 2 + (k % 2) * 0.3;
-      const d = 0.55 + (k % 3) * 0.18;
-      p.style.setProperty('--x', String(x));
-      p.style.setProperty('--y', String(y));
-      p.style.setProperty('--tx', (Math.cos(a) * d).toFixed(3));
-      p.style.setProperty('--ty', (Math.sin(a) * d).toFixed(3));
-      p.addEventListener('animationend', () => p.remove());
-      fxEl.append(p);
-    }
+    const p = document.createElement('i');
+    p.style.setProperty('--x', String(x));
+    p.style.setProperty('--y', String(y));
+    p.addEventListener('animationend', () => p.remove());
+    fxEl.append(p);
   }
 
   let current: BoardView | null = null;
@@ -299,14 +293,14 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
         const wasSeal = prevSeals?.has(c) ?? false;
         const isLit = ev.light[c] > 0 && !seal && !ev.dark[c];
         tile.classList.toggle('lit', isLit);
-        // A tile the light just reached kindles; one that just lost it gutters. Timed to the beam.
-        if (prevLit && ignited && isLit !== prevLit[c] && !seal) {
+        // A tile the light just reached kindles, timed to the beam (opacity only, cheap to paint).
+        if (prevLit && ignited && isLit && !prevLit[c]) {
           const from = changed ?? c;
           const dist = Math.abs((from % n) - col(c)) + Math.abs(Math.floor(from / n) - Math.floor(c / n));
           tile.style.setProperty('--kd', `${dist * 26 + 60}ms`);
-          tile.classList.remove('kindle', 'douse');
+          tile.classList.remove('kindle');
           void tile.offsetWidth;
-          tile.classList.add(isLit ? 'kindle' : 'douse');
+          tile.classList.add('kindle');
         }
         tile.classList.toggle('dark', ev.dark[c]);
         tile.classList.toggle('doomed', ev.doomed.has(c));
@@ -322,9 +316,6 @@ export function createBoard(puzzle: Puzzle, onTile: (cell: number, alt: boolean)
           void tile.offsetWidth;
           tile.classList.add('thud');
           sparks(c);
-          root.classList.remove('thump');
-          void root.offsetWidth;
-          root.classList.add('thump');
         }
         tile.setAttribute('aria-label', tileLabel(c, view));
       }
