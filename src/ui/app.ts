@@ -791,6 +791,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     });
     layer.querySelector('[data-act=ad]')?.addEventListener('click', async () => {
       closeLayer();
+      const requestedOn = play;
       const completed = await platform.rewardedAd(() => {
         adPlaying = true;
         applySettings();
@@ -798,11 +799,13 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
       adPlaying = false;
       applySettings();
       resume();
-      if (completed) {
-        setProgress(grantHint(progress()));
+      if (!completed) return;
+      setProgress(grantHint(progress()));
+      // The hint belongs to the board it was asked on. After leaving that board it stays banked.
+      if (play && play === requestedOn && !play.done) {
         refreshPlay();
         hint();
-      }
+      } else screen.querySelectorAll<HTMLElement>('[data-hints]').forEach((b) => (b.textContent = String(progress().hints)));
     });
   }
 
