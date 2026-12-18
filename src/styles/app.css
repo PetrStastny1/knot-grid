@@ -391,7 +391,8 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
   .home-actions { grid-area: actions; width: 100%; max-width: none; gap: 14px; padding: 0; }
   .play { flex-direction: row; gap: 28px; padding: 24px 32px; }
   .play .main { min-width: 0; }
-  .play .side { display: flex; flex-direction: column; gap: 16px; width: 300px; flex: none; justify-content: center; }
+  .play .side { display: flex; flex-direction: column; gap: 16px; width: clamp(232px, 20vw, 300px); flex: none; justify-content: center; }
+  .play .panel { padding: 16px; }
   .play .main .tools, .play .rule-strip { display: none; }
   .play .side .tools { grid-template-columns: 1fr 1fr; margin-top: 12px; }
 }
@@ -447,3 +448,20 @@ button:focus-visible { outline: 2px solid var(--gold-hi); outline-offset: 2px; }
 .spark { position: fixed; z-index: 30; width: 7px; height: 7px; border-radius: 50%; pointer-events: none; background: #fff1c4; box-shadow: 0 0 10px 3px rgba(255, 190, 90, 0.85); }
 .stage { position: relative; }
 .stage::before { content: ''; position: absolute; inset: -18%; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 175, 80, 0.16), transparent 75%); }
+
+/* ------------------------------------------------------------------ short landscape (portal iframe 800x450, phones sideways) */
+@media (orientation: landscape) and (max-height: 640px) and (max-width: 999px), (orientation: landscape) and (max-height: 559px) {
+  .play { padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  .play .side { display: none !important; }
+  .play .main { display: grid; grid-template-columns: minmax(0, 1fr) 232px; grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: 16px; row-gap: 10px;
+    grid-template-areas: 'bar bar' 'stage status' 'stage tools' 'stage desc'; }
+  .play .main > .bar { grid-area: bar; }
+  .play .main .bar .round { width: 40px; height: 40px; }
+  .play .main .bar .mid strong { font-size: 18px; }
+  .play .stage-wrap { display: contents; }
+  .play .status { grid-area: status; flex-wrap: wrap; justify-content: flex-start; }
+  .play .stage { grid-area: stage; min-width: 0; min-height: 0; overflow: visible; }
+  .play .main .tools { display: grid !important; grid-area: tools; grid-template-columns: 1fr 1fr; align-self: start; }
+  .play .descent.mini, .play .daily-note { grid-area: desc; justify-content: flex-start; }
+  .play .rule-strip { display: none !important; }
+}

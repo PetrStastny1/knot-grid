@@ -112,6 +112,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   }
 
   function leavePlay() {
+    stageObserver.disconnect();
     if (!play) return;
     platform.gameplayStop();
     play = null;
@@ -445,6 +446,8 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     );
     if (reducedMotion()) screen.querySelectorAll('svg.rule-svg').forEach((s) => (s as SVGSVGElement).pauseAnimations());
     fitBoard();
+    stageObserver.disconnect();
+    stageObserver.observe(screen.querySelector('.stage-wrap')!);
     refreshPlay();
     const fresh = newElement(mode, puzzle);
     if (fresh && !saved) showIntro(fresh);
@@ -499,8 +502,14 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
   function fitBoard() {
     if (!play) return;
     const wrap = screen.querySelector<HTMLElement>('.stage-wrap');
-    if (!wrap) return;
-    const others = [...wrap.children].filter((el) => !el.matches('[data-stage]')) as HTMLElement[];
+    const stage = screen.querySelector<HTMLElement>('[data-stage]');
+    if (!wrap || !stage) return;
+    // In the short landscape layout the stage is its own grid cell; elsewhere it shares the column.
+    if (getComputedStyle(wrap).display === 'contents') {
+      play.board.layout(stage.clientWidth, stage.clientHeight);
+      return;
+    }
+    const others = [...wrap.children].filter((el) => el !== stage) as HTMLElement[];
     const used = others.reduce((h, el) => h + el.offsetHeight, 0) + 14 * others.length;
     play.board.layout(wrap.clientWidth, wrap.clientHeight - used);
   }
@@ -868,6 +877,7 @@ export function startApp({ root, platform, save, audio, now }: AppDeps) {
     }
   });
 
+  const stageObserver = new ResizeObserver(() => fitBoard());
   let resizeFrame = 0;
   window.addEventListener('resize', () => {
     cancelAnimationFrame(resizeFrame);
