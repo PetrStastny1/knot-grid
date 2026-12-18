@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { chamberComplete, completeLevel, levelUnlocked } from '../logic/progress.ts';
-import { SAVE_KEY, SAVE_VERSION, newSave, openSave, parseSave } from './save.ts';
+import { type SaveData, BACKUP_KEY, SAVE_KEY, SAVE_VERSION, newSave, openSave, parseSave, readSave } from './save.ts';
 
 /**
  * Written by the build at commit 4981457 itself: its openSave/completeLevel/completeDaily/buyHint
@@ -26,13 +26,80 @@ test('a save round-trips through the store', () => {
   assert.equal(again.onboarded, true);
 });
 
-test('corrupt, foreign or tampered data falls back to a fresh save', () => {
+test('unreadable or foreign data falls back to a fresh save', () => {
   assert.deepEqual(parseSave('{nope'), newSave());
   assert.deepEqual(parseSave(JSON.stringify({ v: 99 })), newSave());
-  const bad = { ...newSave(), progress: { ...newSave().progress, coins: -5 } };
-  assert.deepEqual(parseSave(JSON.stringify(bad)), newSave());
+  assert.deepEqual(parseSave(JSON.stringify([1, 2])), newSave());
   const boards = { ...newSave(), boards: { x: { seals: [999], marks: [], hinted: false, shadows: 0, charged: [] } } };
   assert.deepEqual(parseSave(JSON.stringify(boards)).boards, {});
+});
+
+test('one invalid field is replaced on its own; the rest of the save survives', () => {
+  const good = parseSave(historicalV1);
+  const tamper = (patch: (s: SaveData) => void) => {
+    const s = structuredClone(good);
+    patch(s);
+    return readSave(JSON.stringify(s));
+  };
+  let r = tamper((s) => ((s.progress as { coins: unknown }).coins = -5));
+  assert.equal(r.changed, true);
+  assert.equal(r.data.progress.coins, 0);
+  assert.deepEqual(r.data.progress.solved, good.progress.solved, 'solved levels are kept');
+  assert.equal(r.data.progress.hints, good.progress.hints);
+  r = tamper((s) => ((s.progress.solved as Record<string, unknown>)['echoes/1'] = 'gold'));
+  assert.equal(r.data.progress.solved['echoes/1'], undefined, 'only the bad entry goes');
+  assert.equal(r.data.progress.solved['antechamber/0'], 3);
+  assert.equal(r.data.progress.coins, good.progress.coins);
+  r = tamper((s) => ((s.progress.daily as { streak: unknown }).streak = 1.5));
+  assert.deepEqual(r.data.progress.daily, { ...good.progress.daily, streak: 0 });
+  r = tamper((s) => ((s.progress as { relics: unknown }).relics = ['amphora', 7]));
+  assert.deepEqual(r.data.progress.relics, ['amphora']);
+  r = tamper((s) => ((s.settings as { sound: unknown }).sound = 'loud'));
+  assert.equal(r.data.settings.sound, true);
+  assert.equal(r.data.settings.language, 'cs');
+  assert.equal(r.data.progress.coins, good.progress.coins);
+  r = tamper((s) => ((s as { progress: unknown }).progress = null));
+  assert.deepEqual(r.data.progress, newSave().progress);
+  assert.deepEqual(r.data.boards, good.boards, 'boards and settings survive a broken progress');
+  assert.equal(r.data.onboarded, true);
+  assert.equal(tamper(() => undefined).changed, false, 'a valid v2 save is kept as it is');
+});
+
+test('the original goes to the backup before a migration or recovery can overwrite it', () => {
+  const store = memoryStore();
+  store.map.set(SAVE_KEY, historicalV1);
+  const save = openSave(store);
+  assert.equal(store.map.get(BACKUP_KEY), historicalV1, 'migration keeps the v1 original');
+  save.set(save.get());
+  assert.equal(store.map.get(BACKUP_KEY), historicalV1);
+  const broken = JSON.stringify({ ...save.get(), progress: { ...save.get().progress, coins: 'lots' } });
+  store.map.set(SAVE_KEY, broken);
+  assert.equal(openSave(store).get().progress.coins, 0);
+  assert.equal(store.map.get(BACKUP_KEY), broken);
+  for (const raw of ['{nope', JSON.stringify({ v: 3, progress: {} })]) {
+    store.map.set(SAVE_KEY, raw);
+    openSave(store).set(newSave());
+    assert.equal(store.map.get(BACKUP_KEY), raw, 'unreadable and newer saves are kept too');
+  }
+});
+
+test('a valid save writes no backup; a failing backup keeps the original untouched', () => {
+  const store = memoryStore();
+  const valid = JSON.stringify(parseSave(historicalV1));
+  store.map.set(SAVE_KEY, valid);
+  openSave(store);
+  assert.equal(store.map.has(BACKUP_KEY), false);
+  store.map.set(SAVE_KEY, historicalV1);
+  const save = openSave({
+    read: store.read,
+    write(k: string, v: string) {
+      if (k === BACKUP_KEY) throw new Error('QuotaExceeded');
+      store.write(k, v);
+    },
+  });
+  assert.equal(save.isPersistent(), false);
+  save.set(newSave());
+  assert.equal(store.map.get(SAVE_KEY), historicalV1);
 });
 
 test('blocked storage keeps the game running from memory', () => {
