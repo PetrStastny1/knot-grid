@@ -23,7 +23,7 @@ export function saveWith(solvedChambers: number[], extra: Record<string, unknown
   const solved: Record<string, number> = {};
   for (const ci of solvedChambers) levels[ci].levels.forEach((_, l) => (solved[`${levels[ci].id}/${l}`] = 3));
   return {
-    v: 1,
+    v: 2,
     onboarded: true,
     boards: {},
     settings: { sound: false, language: 'en', reducedMotion: true },

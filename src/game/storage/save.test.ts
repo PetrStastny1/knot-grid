@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { completeLevel } from '../logic/progress.ts';
-import { SAVE_KEY, newSave, openSave, parseSave } from './save.ts';
+import { chamberComplete, completeLevel, levelUnlocked } from '../logic/progress.ts';
+import { SAVE_KEY, SAVE_VERSION, newSave, openSave, parseSave } from './save.ts';
+
+/**
+ * Written by the build at commit 4981457 itself: its openSave/completeLevel/completeDaily/buyHint
+ * played chamber 1 (level 5 with a hint), two echoes levels, two dailies, bought a hint and left two boards.
+ */
+const historicalV1 = readFileSync(new URL('./fixtures/save-v1-4981457.json', import.meta.url), 'utf8');
 
 const memoryStore = () => {
   const map = new Map<string, string>();
@@ -46,4 +53,41 @@ test('blocked storage keeps the game running from memory', () => {
   quota.set(newSave());
   assert.equal(quota.isPersistent(), false);
   assert.equal(full.map.has(SAVE_KEY), false);
+});
+
+test('a historical v1 save (commit 4981457, solved as booleans) migrates instead of resetting', () => {
+  const save = parseSave(historicalV1);
+  assert.equal(save.v, SAVE_VERSION);
+  assert.equal(save.progress.coins, 310);
+  assert.equal(save.progress.hints, 5);
+  assert.equal(save.progress.solved['antechamber/0'], 3, 'true = gold edition = 3 flames');
+  assert.equal(save.progress.solved['antechamber/4'], 2, 'false = solved with a hint, which caps at 2 flames');
+  assert.equal(save.progress.solved['echoes/1'], 2);
+  assert.deepEqual(save.progress.relics, ['amphora']);
+  assert.deepEqual(save.progress.daily, { last: '2026-12-17', streak: 2, best: 2, total: 2 });
+  assert.ok(chamberComplete(save.progress, 0));
+  assert.ok(levelUnlocked(save.progress, { chamber: 1, level: 2 }));
+  assert.deepEqual(save.settings, { sound: false, music: true, language: 'cs', reducedMotion: true });
+  assert.equal(save.onboarded, true);
+  // Old boards get slips; their seals count as paid so taking them back costs no flame.
+  assert.deepEqual(save.boards['echoes/2'], { seals: [3, 9], marks: [14], hinted: true, shadows: 0, charged: [3, 9] });
+  assert.deepEqual(save.boards['daily/2026-12-17'], { seals: [1], marks: [], hinted: false, shadows: 0, charged: [1] });
+});
+
+test('a late v1 save (flames already numbers) keeps its flames and boards', () => {
+  const lateV1 = { ...newSave(), v: 1, progress: { ...newSave().progress, coins: 40, solved: { 'antechamber/0': 1, 'antechamber/1': 0 } }, boards: { 'antechamber/2': { seals: [4, 5], marks: [], hinted: false, shadows: 1, charged: [5] } } };
+  const save = parseSave(JSON.stringify(lateV1));
+  assert.equal(save.v, SAVE_VERSION);
+  assert.equal(save.progress.coins, 40);
+  assert.deepEqual(save.progress.solved, { 'antechamber/0': 1, 'antechamber/1': 0 });
+  assert.deepEqual(save.boards['antechamber/2'], { seals: [4, 5], marks: [], hinted: false, shadows: 1, charged: [5] });
+});
+
+test('migration is stable: the migrated save is written as v2 and reads back the same', () => {
+  const store = memoryStore();
+  store.map.set(SAVE_KEY, historicalV1);
+  const first = openSave(store);
+  first.set(first.get());
+  assert.equal(JSON.parse(store.map.get(SAVE_KEY)!).v, SAVE_VERSION);
+  assert.deepEqual(openSave(store).get(), first.get());
 });
